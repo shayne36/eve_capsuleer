@@ -9,11 +9,12 @@ import 'package:jose/jose.dart';
 
 import 'contract.dart';
 import 'industry_data.dart';
+import 'planetary_data.dart';
 import 'isk.dart';
 
 const callback = 'eveauth-capsuleer://sso/callback';
 const newPilotNotice =
-    'Sign in once per character. EVE requests read-only access to skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining and corporation reports. Your corporation roles determine which reports you can view.';
+    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies and corporation reports. Your corporation roles determine which reports you can view.';
 const skillsScope = 'esi-skills.read_skills.v1';
 const queueScope = 'esi-skills.read_skillqueue.v1';
 
@@ -24,7 +25,8 @@ enum PilotAccess {
   orders('Market orders', 'esi-markets.read_character_orders.v1'),
   contracts('Contracts', 'esi-contracts.read_character_contracts.v1'),
   jobs('Industry jobs', 'esi-industry.read_character_jobs.v1'),
-  mining('Mining ledger', 'esi-industry.read_character_mining.v1');
+  mining('Mining ledger', 'esi-industry.read_character_mining.v1'),
+  planets('Planetary Industry', 'esi-planets.manage_planets.v1');
 
   static const sheet = {fatigue, clones, implants};
   static const industry = {jobs, mining};
@@ -923,6 +925,147 @@ class Esi {
   ]) async {
     final response = await _pilotResponse(session, resource, access);
     return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  final _planetNames = <int, PlanetInfo>{};
+
+  Future<PlanetInfo?> _planetInfo(int id) async {
+    try {
+      if (_planetNames.containsKey(id)) return _planetNames[id]!;
+      final record = await _staticRecord('mapPlanets', id);
+      return _planetNames[id] = (
+        index: record['celestialIndex'] as int,
+        name: record['uniqueName']?['en'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<PlanetaryReport> planetary(Session session) async {
+    final rows =
+        await _pilotData(session, 'planets', PilotAccess.planets) as List;
+    final colonies = await Future.wait(
+      rows.map((row) async {
+        final id = row['planet_id'] as int;
+        final info = _planetInfo(id);
+        ColonyLayout? layout;
+        try {
+          final data = await _pilotData(
+            session,
+            'planets/$id',
+            PilotAccess.planets,
+          );
+          layout = ColonyLayout.fromJson(data);
+        } catch (_) {
+          // Keep the colony and other working layouts visible.
+        }
+        final type = row['planet_type'] as String;
+        return Colony(
+          id: id,
+          info: await info,
+          system: row['solar_system_id'] as int,
+          type: type[0].toUpperCase() + type.substring(1),
+          level: row['upgrade_level'] as int,
+          pins: row['num_pins'] as int,
+          updated: DateTime.parse(row['last_update'] as String).toUtc(),
+          layout: layout,
+        );
+      }),
+    );
+    final ids = <int>{
+      for (final colony in colonies) ...[
+        colony.system,
+        for (final pin in colony.extractors ?? const <Extractor>[])
+          ?pin.product,
+      ],
+    };
+    Map<int, String> names = {};
+    try {
+      names = await skillNames(ids);
+    } catch (_) {
+      // Product IDs and system IDs remain usable during a name service outage.
+    }
+    colonies.sort((a, b) {
+      final system = (names[a.system] ?? a.system.toString()).compareTo(
+        names[b.system] ?? b.system.toString(),
+      );
+      if (system != 0) return system;
+      return (a.info?.index ?? a.id).compareTo(b.info?.index ?? b.id);
+    });
+    return PlanetaryReport(colonies, {
+      for (final id in ids)
+        if (names[id] != null) id: names[id]!,
+    });
+  }
+
+  // Only load public reference data for the selected colony. Never send a
+  // pilot token, pin ID or inventory quantity to the static data service.
+  final _planetTypes = <int, PlanetType>{};
+  final _schematics = <int, Schematic>{};
+
+  Future<Map<String, dynamic>> _staticRecord(String table, int id) async {
+    final response = await client
+        .get(
+          Uri.https('sde.evetech.net', '/tranquility/latest/$table/$id.json'),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 12));
+    return _read(response);
+  }
+
+  Future<ColonyCatalog> colonyCatalog(ColonyLayout layout) async {
+    final schematics = {for (final pin in layout.pins) ?pin.schematic};
+    final types = layout.types;
+    bool incomplete = false;
+    Future<void> load(Set<int> ids, Future<void> Function(int) read) async {
+      final pending = ids.toList();
+      while (pending.isNotEmpty) {
+        final batch = pending.take(6).toList();
+        pending.removeRange(0, batch.length);
+        await Future.wait(
+          batch.map((id) async {
+            try {
+              await read(id);
+            } catch (_) {
+              incomplete = true;
+            }
+          }),
+        );
+      }
+    }
+
+    await load(schematics.difference(_schematics.keys.toSet()), (id) async {
+      final record = await _staticRecord('planetSchematics', id);
+      List<PlanetItem> items(bool input) => [
+        for (final item in record['types'] as List)
+          if (item['isInput'] == input)
+            (type: item['typeID'] as int, quantity: item['quantity'] as int),
+      ];
+      _schematics[id] = (
+        name: record['name']['en'] as String,
+        seconds: record['cycleTime'] as int,
+        inputs: items(true),
+        outputs: items(false),
+      );
+    });
+    for (final id in schematics) {
+      final recipe = _schematics[id];
+      if (recipe != null) {
+        types.addAll(
+          [...recipe.inputs, ...recipe.outputs].map((item) => item.type),
+        );
+      }
+    }
+    await load(types.difference(_planetTypes.keys.toSet()), (id) async {
+      final record = await _staticRecord('types', id);
+      _planetTypes[id] = (
+        name: record['name']['en'] as String,
+        capacity: record['capacity'] as num?,
+        volume: record['volume'] as num?,
+      );
+    });
+    return ColonyCatalog(_planetTypes, _schematics, incomplete: incomplete);
   }
 
   Future<List<IndustryJob>> industryJobs(Session session) async {

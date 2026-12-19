@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'contract.dart';
 import 'eve_sso.dart';
 import 'industry_data.dart';
+import 'planetary_data.dart';
 
 typedef Pilot = ({int id, String name});
 typedef Implant = ({int type, String name});
@@ -119,6 +120,7 @@ class CharacterRoster extends ChangeNotifier {
     jumpFatigue.removeWhere((id, _) => !ids.contains(id));
     lastUpdated.removeWhere((id, _) => !ids.contains(id));
     corporations.removeWhere((id, _) => !ids.contains(id));
+    planetReports.removeWhere((id, _) => !ids.contains(id));
   }
 
   Future<void> _remember(Session session) async {
@@ -201,6 +203,23 @@ class CharacterRoster extends ChangeNotifier {
 
   Future<void> connectIndustry(Pilot pilot) =>
       _signIn(expected: pilot, pilotAccess: PilotAccess.industry);
+
+  final planetReports = <int, PlanetaryReport>{};
+
+  Future<void> connectPlanets(Pilot pilot) =>
+      _signIn(expected: pilot, pilotAccess: {PilotAccess.planets});
+
+  Future<PlanetaryReport> planetary(Pilot pilot) async {
+    if (active?.id != pilot.id || !canRead(pilot, PilotAccess.planets)) {
+      throw const SignInFailure('Sign in to view this pilot’s colonies.');
+    }
+    final session = await _validSession(pilot);
+    final report = await esi.planetary(session);
+    if (_disposed || active?.id != pilot.id || _sessions[pilot.id] != session) {
+      throw const SignInFailure('The active pilot changed.');
+    }
+    return planetReports[pilot.id] = report;
+  }
 
   Future<Session> _industrySession(Pilot pilot, PilotAccess access) async {
     if (active?.id != pilot.id || !canRead(pilot, access)) {
@@ -533,6 +552,7 @@ class CharacterRoster extends ChangeNotifier {
 
   Future<Map<Pilot, List<Training>>?> refreshQueues({
     bool headless = false,
+    Map<Pilot, PlanetaryReport?>? planetUpdates,
   }) async {
     if (!ready || busy || _disposed) return null;
     final results = <Pilot, List<Training>>{};
@@ -547,14 +567,24 @@ class CharacterRoster extends ChangeNotifier {
           final id = entry.pilot.id;
           try {
             final session = await _savedSession(entry);
-            if (!session.queueAccess || _cancelSync || _disposed) continue;
-            final (rows, fresh) = await (
-              _loadQueue(session),
-              headless
+            if (_cancelSync || _disposed) break;
+            final readPlanets = session.pilotAccess.contains(
+              PilotAccess.planets,
+            );
+            final (rows, fresh, report) = await (
+              session.queueAccess
+                  ? _loadQueue(session)
+                  : Future<List<Training>?>.value(),
+              headless || !session.queueAccess
                   ? Future<SkillSheet?>.value()
                   : _optional(() => esi.skills(session)),
+              planetUpdates != null && readPlanets
+                  ? _optional(() => esi.planetary(session))
+                  : Future<PlanetaryReport?>.value(),
             ).wait;
             if (_cancelSync || _disposed) break;
+            if (readPlanets) planetUpdates?[entry.pilot] = report;
+            if (!headless && report != null) planetReports[id] = report;
             if (rows == null) continue;
             results[(id: id, name: session.name)] = rows;
             if (headless) continue;

@@ -65,6 +65,8 @@ class QueueSyncJob : JobService() {
                 "scheduled" to (context.getSystemService(JobScheduler::class.java).getPendingJob(ID) != null),
                 "running" to (running != null),
                 "lastAttempt" to data.getLong("lastAttempt", 0L),
+                "planetTotal" to data.getInt("planetTotal", 0),
+                "planetUpdated" to data.getInt("planetUpdated", 0),
                 "updated" to data.getInt("updated", 0),
                 "total" to data.getInt("total", 0)
             )
@@ -179,8 +181,16 @@ class QueueSyncJob : JobService() {
         val data = prefs(this)
         val total = data.getStringSet("pilots", null).orEmpty().size
         val rows = result?.get("queues") as? List<Map<String, String>>
-        val updated = QueueState(this).syncAll(rows.orEmpty())
+        val state = QueueState(this)
+        val planets = result?.get("planets") as? List<Map<String, String>>
+        for (row in planets.orEmpty()) {
+            state.syncPlanets(row.getValue("id"), row.getValue("name"), row.getValue("schedule"), refreshNow = false)
+        }
+        val updated = state.syncAll(rows.orEmpty())
+        if (updated == 0 && !planets.isNullOrEmpty()) state.refresh()
         data.edit().putLong("lastAttempt", System.currentTimeMillis())
+            .putInt("planetTotal", result?.get("planetTotal") as? Int ?: 0)
+            .putInt("planetUpdated", result?.get("planetUpdated") as? Int ?: 0)
             .putInt("updated", updated).putInt("total", total).apply()
         finish(retry = rows == null)
     }

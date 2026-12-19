@@ -25,7 +25,7 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | Market | Buy and Sell | Active orders by expiry, with separate values for personal orders and orders placed for a corporation |
 | Contracts | All, Outstanding, Current and a sort control | All three filters. Current shows contracts in progress. Sort by issue date, deadline, reward or price. Expand for details and item lists |
 | Industry | Jobs and Mining | Open jobs and history, live countdowns, mining by day or material with solar systems and quantities |
-| Planetary | Colonies and Extractors | Missing |
+| Planetary | Colonies and Extractors | Tap a colony to inspect storage, installations, factory recipes and routes. Extractors include resources, countdowns, per-pilot expiry reminders and background updates. |
 | Social | Contacts, Standings and Agents | Missing |
 | Calendar | Calendar with a list control | Missing |
 
@@ -46,3 +46,5 @@ Evanova settings include language, EVE time, update frequency, metered network h
 7. Added a saved time preference for app timestamps, wallet history, widget sync times and queue warnings. Mining keeps EVE’s UTC dates. Review remaining tools individually before estimating them.
 8. Added Android background queue sync for all saved pilots. Settings shows the last result and lets users choose the interval and restrict automatic updates to Wi-Fi.
 9. Added separate solar system and dock names, custom ship names with hull types, and a saved background choice per pilot. Verified the live hull render, illustration and plain background on the emulator. Tests cover failed lookups, restricted structures and switching pilots.
+10. Added Planetary Industry. Verified colony names, system names, upgrade levels, expired programs and resources with a live pilot. Automated tests cover active programs, alert timing, unavailable layouts and pilot permissions.
+11. Verified per-building inventories, used and free space, factory inputs and outputs, and routes on live colonies. Tests cover missing volumes, storage totals, refresh, retry and pilot isolation.

@@ -90,10 +90,12 @@ class QueueState(private val context: Context) {
     fun roster(current: List<String>, active: String?) {
         val edit = prefs.edit()
         for (id in ids - current.toSet()) {
-            for (field in listOf("name","queue","minutes","completion","since","synced")) edit.remove("$id.$field")
+            for (field in listOf("name","queue","minutes","completion","since","synced",
+                "planetMinutes","planets","planetSent")) edit.remove("$id.$field")
             manager.cancel(id, 1)
             manager.cancel(id, 2)
             manager.cancel(id, 3)
+            manager.cancel(id, 4)
         }
         if (ids != current.toSet()) edit.remove("lastAttempt").remove("updated").remove("total")
         edit.putStringSet("pilots", current.toSet()).putString("active",active).apply()
@@ -119,6 +121,30 @@ class QueueState(private val context: Context) {
         edit.apply()
         refresh()
         return valid.size
+    }
+
+    fun planetSettings(id: String): Map<String, Any?> {
+        val minutes = prefs.getInt("$id.planetMinutes", 0)
+        val blocked = !manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 26 &&
+            manager.getNotificationChannel("extractors")?.importance == NotificationManager.IMPORTANCE_NONE)
+        return mapOf("minutes" to minutes, "message" to
+            if (blocked && minutes > 0) "Enable extractor notifications in Android settings." else null)
+    }
+
+    fun syncPlanets(id: String, name: String, schedule: String, minutes: Int? = null, refreshNow: Boolean = true) {
+        if (id !in ids) return
+        val lead = minutes ?: prefs.getInt("$id.planetMinutes", 0)
+        if (lead == 0 && minutes == null) return
+        val editor = prefs.edit().putInt("$id.planetMinutes", lead)
+        if (lead == 0) {
+            editor.remove("$id.planets").remove("$id.planetSent")
+            manager.cancel(id, 4)
+        } else {
+            val merged = mergePlanets(prefs.getString("$id.planets", "{}")!!, schedule)
+            editor.putString("$id.name", name).putString("$id.planets", merged)
+        }
+        editor.apply()
+        if (refreshNow) refresh()
     }
 
     fun configure(id: String, minutes: Int, each: Boolean) {
@@ -153,8 +179,10 @@ class QueueState(private val context: Context) {
     private fun notify(id: String, key: Int, title: String, body: String) {
         if (!manager.areNotificationsEnabled()) return
         val builder = if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(channel, "Training queue", NotificationManager.IMPORTANCE_DEFAULT))
-            Notification.Builder(context,channel)
+            val destination = if (key == 4) "extractors" else channel
+            val label = if (key == 4) "Planetary extractors" else "Training queue"
+            manager.createNotificationChannel(NotificationChannel(destination, label, NotificationManager.IMPORTANCE_DEFAULT))
+            Notification.Builder(context,destination)
         } else Notification.Builder(context)
         val item = builder.setContentTitle(title).setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
@@ -173,6 +201,18 @@ class QueueState(private val context: Context) {
         val edit = prefs.edit()
         for (id in ids) {
             val name = prefs.getString("$id.name",null) ?: "EVE Capsuleer"
+            val planetLead = prefs.getInt("$id.planetMinutes", 0)
+            if (planetLead > 0) {
+                val sent = prefs.getStringSet("$id.planetSent", null).orEmpty()
+                val alerts = extractorAlerts(programs(prefs.getString("$id.planets", "{}")!!), planetLead, now, sent)
+                next = minOf(next, alerts.next)
+                if (alerts.due.isNotEmpty()) {
+                    notify(id, 4, "$name · Extraction ending soon", alerts.due.joinToString("\n") {
+                        "${it.label} · ${queueTimestamp(it.end, eveTime)}"
+                    })
+                }
+                if (alerts.sent != sent) edit.putStringSet("$id.planetSent", alerts.sent)
+            }
             val rows = JSONArray(prefs.getString("$id.queue","[]"))
             val since = prefs.getLong("$id.since", now)
             val each = prefs.getBoolean("$id.completion",false)

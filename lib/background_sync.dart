@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'characters.dart';
 import 'eve_sso.dart';
 import 'local_date.dart';
+import 'planetary_data.dart';
 import 'queue_tools.dart';
 
 const _channel = MethodChannel('eve_capsuleer/background');
@@ -16,7 +17,11 @@ Future<Map<String, Object>> queueBatch(
   bool headless = false,
   Map<int, Future<List<Training>?>>? published,
 }) async {
-  final rows = await roster.refreshQueues(headless: headless);
+  final planets = <Pilot, PlanetaryReport?>{};
+  final rows = await roster.refreshQueues(
+    headless: headless,
+    planetUpdates: planets,
+  );
   if (rows == null) return {'busy': true};
   for (final pilot in rows.keys) {
     final request = roster.summaries[pilot.id]?.queue;
@@ -25,6 +30,21 @@ Future<Map<String, Object>> queueBatch(
   return {
     'total': roster.pilots.length,
     'queues': [for (final row in rows.entries) queueUpdate(row.key, row.value)],
+    'planetTotal': planets.length,
+    'planetUpdated': planets.values
+        .where(
+          (r) => r != null && r.colonies.every((c) => c.extractors != null),
+        )
+        .length,
+    'planets': [
+      for (final row in planets.entries)
+        if (row.value case final report?)
+          {
+            'id': row.key.id.toString(),
+            'name': row.key.name,
+            'schedule': report.schedule,
+          },
+    ],
   };
 }
 
@@ -134,7 +154,7 @@ class _SyncSettingsState extends State<SyncSettings>
     if (data['scheduled'] != true) {
       return 'Could not schedule sync. Try saving the interval again.';
     }
-    if (data['running'] == true) return 'Updating queues…';
+    if (data['running'] == true) return 'Updating queues and colonies…';
     final at = data['lastAttempt'] as int;
     if (at == 0) return 'Waiting for the first background sync.';
     final time = TimeMode.of(context)
@@ -142,8 +162,16 @@ class _SyncSettingsState extends State<SyncSettings>
     final updated = data['updated'] as int;
     final total = data['total'] as int;
     final count = total == 1 ? '1 pilot' : '$total pilots';
-    return 'Last run · $time\n$updated of $count updated.'
-        '${updated < total ? " Previous schedules kept for unavailable pilots." : ""}';
+    final planetTotal = data['planetTotal'] as int? ?? 0;
+    final planetUpdated = data['planetUpdated'] as int? ?? 0;
+    return [
+      'Last run · $time',
+      'Training queues · $updated of $count updated.',
+      if (planetTotal > 0)
+        'Planetary Industry · $planetUpdated of $planetTotal fully updated.',
+      if (updated < total || planetUpdated < planetTotal)
+        'Previous schedules kept for unavailable data.',
+    ].join('\n');
   }
 
   @override
@@ -156,7 +184,7 @@ class _SyncSettingsState extends State<SyncSettings>
         Text('Background sync', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         const Text(
-          'Refresh training queues for all saved pilots, including widget and alert schedules.',
+          'Refresh training queues and authorized planetary colonies, including widget and alert schedules.',
         ),
         if (data != null) ...[
           const SizedBox(height: 16),

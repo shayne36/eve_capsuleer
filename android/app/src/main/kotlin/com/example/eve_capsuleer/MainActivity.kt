@@ -48,7 +48,12 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "settings" -> result.success(queue.settings(id))
-                    "configure", "test" -> {
+                    "planetSettings" -> result.success(queue.planetSettings(id))
+                    "planetSync" -> {
+                        queue.syncPlanets(id, call.argument<String>("name")!!, call.argument<String>("schedule")!!)
+                        result.success(queue.planetSettings(id))
+                    }
+                    "configure", "test", "planetConfigure" -> {
                         val enable = call.method == "test" || call.argument<Boolean>("completion") == true || call.argument<Int>("minutes") != 0
                         if (enable && Build.VERSION.SDK_INT >= 33 &&
                             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -72,6 +77,12 @@ class MainActivity : FlutterActivity() {
     private fun configure(call: MethodCall, result: MethodChannel.Result) {
         val queue = QueueState(this)
         val id = call.argument<String>("id")!!
+        if (call.method == "planetConfigure") {
+            queue.syncPlanets(id, call.argument<String>("name")!!, call.argument<String>("schedule")!!,
+                call.argument<Int>("minutes")!!)
+            result.success(queue.planetSettings(id))
+            return
+        }
         if (call.method == "test") {
             result.success(mapOf("message" to queue.testAlert(id)))
             return
