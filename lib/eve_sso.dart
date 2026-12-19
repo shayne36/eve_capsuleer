@@ -38,6 +38,8 @@ enum CorpReport {
 }
 
 const walletScope = 'esi-wallet.read_character_wallet.v1';
+const assetsScope = 'esi-assets.read_assets.v1';
+const structuresScope = 'esi-universe.read_structures.v1';
 const homeScopes = [
   walletScope,
   'esi-location.read_location.v1',
@@ -60,6 +62,8 @@ typedef Session = ({
   bool queueAccess,
   bool homeAccess,
   bool walletAccess,
+  bool assetsAccess,
+  bool structuresAccess,
   Set<CorpReport> reports,
 });
 
@@ -93,6 +97,8 @@ class EveSso {
   Future<Session> login({
     bool homeDetails = false,
     bool wallet = false,
+    bool assets = false,
+    bool structures = false,
     Set<CorpReport> reports = const {},
   }) async {
     if (clientId.isEmpty) throw StateError('Missing client ID');
@@ -108,6 +114,8 @@ class EveSso {
           queueScope,
           if (homeDetails) ...homeScopes,
           if (wallet && !homeDetails) walletScope,
+          if (assets) assetsScope,
+          if (structures) structuresScope,
           for (final report in reports) report.scope,
         ].join(' '),
         'state': state,
@@ -168,6 +176,16 @@ class EveSso {
     if (wallet && !session.walletAccess) {
       throw const SignInFailure(
         'EVE did not grant wallet access. Check the CCP application permissions.',
+      );
+    }
+    if (assets && !session.assetsAccess) {
+      throw const SignInFailure(
+        'EVE did not grant inventory access. Check esi-assets.read_assets.v1 in CCP My Applications.',
+      );
+    }
+    if (structures && !session.structuresAccess) {
+      throw const SignInFailure(
+        'Check esi-universe.read_structures.v1 in CCP My Applications.',
       );
     }
     if (!session.reports.containsAll(reports)) {
@@ -300,6 +318,8 @@ class EveSso {
       queueAccess: granted.contains(queueScope),
       homeAccess: homeScopes.every(granted.contains),
       walletAccess: granted.contains(walletScope),
+      assetsAccess: granted.contains(assetsScope),
+      structuresAccess: granted.contains(structuresScope),
       reports: {
         for (final r in CorpReport.values)
           if (granted.contains(r.scope)) r,
@@ -363,6 +383,15 @@ typedef Corporation = ({
 });
 typedef ReportRow = ({String label, String? value, num? balance});
 typedef HomeDetails = ({num? balance, String? location, String? ship});
+typedef Asset = ({
+  int id,
+  int type,
+  int quantity,
+  int location,
+  String kind,
+  String flag,
+  bool copy,
+});
 
 enum WalletFeed { journal, transactions }
 
@@ -570,16 +599,119 @@ class Esi {
     }).toList()..sort((a, b) => b.date.compareTo(a.date));
     int? next;
     if (journal) {
-      final count = response.headers.entries
-          .where((h) => h.key.toLowerCase() == 'x-pages')
-          .firstOrNull;
-      final pages = int.tryParse(count?.value ?? '') ?? 1;
+      final pages = _pages(response);
       if ((cursor ?? 1) < pages) next = (cursor ?? 1) + 1;
     } else if (entries.isNotEmpty) {
       final oldest = entries.map((e) => e.id).reduce(min);
       if (cursor == null || oldest < cursor) next = oldest;
     }
     return (entries: entries, next: next);
+  }
+
+  int _pages(http.Response response) {
+    final count = response.headers.entries
+        .where((h) => h.key.toLowerCase() == 'x-pages')
+        .firstOrNull;
+    return int.tryParse(count?.value ?? '') ?? 1;
+  }
+
+  // Structure names are access-controlled. Keep them out of the public names cache.
+  Future<({String name, int? system})?> structureInfo(
+    Session session,
+    int id,
+  ) async {
+    if (!session.structuresAccess) {
+      throw const SignInFailure('Authorize structure access first.');
+    }
+    final response = await client
+        .get(
+          Uri.https('esi.evetech.net', '/universe/structures/$id'),
+          headers: {
+            ..._esiHeaders,
+            'Authorization': 'Bearer ${session.access}',
+          },
+        )
+        .timeout(const Duration(seconds: 15));
+    final remaining = int.tryParse(
+      response.headers['x-esi-error-limit-remain'] ?? '',
+    );
+    if (remaining != null && remaining < 20) {
+      throw StateError('Pause structure lookups');
+    }
+    if (response.statusCode == 403 || response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw StateError('Structure lookup unavailable');
+    }
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    return (
+      name: data['name'] as String,
+      system: data['solar_system_id'] as int?,
+    );
+  }
+
+  Map<int, int> _publicSystems = {};
+  DateTime? _directoryExpiry;
+
+  // Fetch the whole public index. No character token or inventory IDs go to EVE Ref.
+  Future<Map<int, int>> publicStructureSystems() async {
+    if (_directoryExpiry?.isAfter(DateTime.now()) == true) {
+      return _publicSystems;
+    }
+    final response = await client
+        .get(
+          Uri.https('data.everef.net', '/structures/structures-latest.v2.json'),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw StateError('Structure directory unavailable');
+    }
+    final data =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final systems = <int, int>{};
+    for (final entry in data.entries) {
+      final id = int.tryParse(entry.key);
+      final row = entry.value;
+      if (id == null || row is! Map || row['structure_id'] != id) continue;
+      final system = row['solar_system_id'];
+      if (system is int && system > 0) systems[id] = system;
+    }
+    _publicSystems = systems;
+    _directoryExpiry = DateTime.now().add(const Duration(hours: 6));
+    return systems;
+  }
+
+  Future<List<Asset>> assets(
+    Session session, {
+    bool Function(int page, int pages)? onPage,
+  }) async {
+    if (!session.assetsAccess) {
+      throw const SignInFailure('Authorize this pilot to view assets.');
+    }
+    final items = <int, Asset>{};
+    var pages = 1;
+    for (var page = 1; page <= pages; page++) {
+      final response = await _character(session, 'assets', {'page': '$page'});
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw const SignInFailure('Reconnect this pilot to view assets.');
+      }
+      if (response.statusCode != 200) throw StateError('Inventory unavailable');
+      if (page == 1) pages = _pages(response);
+      if (onPage?.call(page, pages) == false) return const [];
+      for (final r in jsonDecode(utf8.decode(response.bodyBytes)) as List) {
+        final id = r['item_id'] as int;
+        items[id] = (
+          id: id,
+          type: r['type_id'] as int,
+          quantity: r['quantity'] as int,
+          location: r['location_id'] as int,
+          kind: r['location_type'] as String,
+          flag: r['location_flag'] as String,
+          copy: r['is_blueprint_copy'] == true,
+        );
+      }
+    }
+    return items.values.toList();
   }
 
   Future<HomeDetails> homeDetails(Session session) async {

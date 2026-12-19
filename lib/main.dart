@@ -7,6 +7,7 @@ import 'manage_characters.dart';
 import 'skills.dart';
 import 'dashboard.dart';
 import 'wallet.dart';
+import 'assets.dart';
 import 'queue_tools.dart';
 
 void main() {
@@ -88,7 +89,11 @@ class _MainScreenState extends State<MainScreen> {
         listenable: characters,
         builder: (context, _) => WalletScreen(characters),
       ),
-      const PlaceholderScreen(title: 'Character Assets'),
+      ListenableBuilder(
+        listenable: characters,
+        builder: (context, _) =>
+            AssetsScreen(characters, key: ValueKey(characters.active?.id)),
+      ),
       MoreScreen(characters),
     ];
 

@@ -9,6 +9,8 @@ class FakeSso extends EveSso {
   int next = 1;
   final queuePilots = <int>{};
   final wallets = <int>{};
+  final assetPilots = <int>{};
+  final structurePilots = <int>{};
   final access = <int, Set<CorpReport>>{};
   Session issue(int id) => (
     id: id,
@@ -19,16 +21,22 @@ class FakeSso extends EveSso {
     queueAccess: queuePilots.contains(id),
     homeAccess: false,
     walletAccess: wallets.contains(id),
+    assetsAccess: assetPilots.contains(id),
+    structuresAccess: structurePilots.contains(id),
     reports: access[id] ?? const {},
   );
   @override
   Future<Session> login({
     bool homeDetails = false,
     bool wallet = false,
+    bool assets = false,
+    bool structures = false,
     Set<CorpReport> reports = const {},
   }) async {
     queuePilots.add(next);
     if (wallet) wallets.add(next);
+    if (assets) assetPilots.add(next);
+    if (structures) structurePilots.add(next);
     access[next] = reports;
     return issue(next);
   }

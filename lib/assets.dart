@@ -1,0 +1,600 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show compute;
+import 'package:material_ui/material_ui.dart';
+
+import 'characters.dart';
+import 'eve_sso.dart';
+
+typedef InventoryLine = ({
+  String name,
+  String path,
+  int quantity,
+  String search,
+});
+typedef InventoryGroup = ({
+  int id,
+  String place,
+  bool structure,
+  List<InventoryLine> lines,
+});
+
+Future<List<InventoryGroup>> prepareInventory(
+  List<Asset> items,
+  Map<int, String> names,
+) async {
+  if (items.length < 2000) return groupAssets(items, names);
+  return compute(_prepare, (items, names), debugLabel: 'Group inventory');
+}
+
+List<InventoryGroup> _prepare((List<Asset>, Map<int, String>) data) =>
+    groupAssets(data.$1, data.$2);
+
+List<InventoryGroup> groupAssets(List<Asset> items, Map<int, String> names) {
+  final byId = {for (final item in items) item.id: item};
+  final groups = <int, InventoryGroup>{};
+  final flags = <String, String>{};
+  final searches = <(int, String), String>{};
+  final words = RegExp(r'([a-z])([A-Z])');
+  String label(Asset item) => names[item.type] ?? 'Type #${item.type}';
+  for (final item in items) {
+    final seen = {item.id};
+    final parents = <String>[];
+    var root = item;
+    while (root.kind == 'item') {
+      final parent = byId[root.location];
+      if (parent == null || !seen.add(parent.id)) break;
+      parents.add(label(parent));
+      root = parent;
+    }
+    final id = root.location;
+    final place = switch (root.kind) {
+      'station' => names[id] ?? 'Station #$id',
+      'solar_system' => names[id] ?? 'System #$id',
+      _ => 'Location #$id',
+    };
+    final group = groups.putIfAbsent(
+      id,
+      () => (
+        id: id,
+        place: place,
+        structure: root.kind == 'item' || root.kind == 'other',
+        lines: <InventoryLine>[],
+      ),
+    );
+    final flag = flags[item.flag] ??= item.flag.replaceAllMapped(
+      words,
+      (m) => '${m[1]} ${m[2]}',
+    );
+    final path = parents.isEmpty && !item.copy
+        ? flag
+        : [
+            ...parents.reversed,
+            flag,
+            if (item.copy) 'Blueprint copy',
+          ].join(' › ');
+    final name = label(item);
+    group.lines.add((
+      name: name,
+      path: path,
+      search: searches[(item.type, path)] ??= '$name $path'.toLowerCase(),
+      quantity: item.quantity,
+    ));
+  }
+  for (final group in groups.values) {
+    group.lines.sort((a, b) => a.name.compareTo(b.name));
+  }
+  return groups.values.toList()..sort((a, b) => a.place.compareTo(b.place));
+}
+
+Future<List<InventoryGroup>> searchInventory(
+  List<InventoryGroup> groups,
+  String query,
+  bool Function() cancelled,
+) async {
+  if (query.isEmpty) return groups;
+  final matches = <InventoryGroup>[];
+  var scanned = 0;
+  for (final group in groups) {
+    if (group.place.toLowerCase().contains(query) ||
+        (group.structure && group.id.toString().contains(query))) {
+      matches.add(group);
+      continue;
+    }
+    final lines = <InventoryLine>[];
+    for (final line in group.lines) {
+      if (line.search.contains(query)) lines.add(line);
+      if (++scanned % 2000 == 0) {
+        await Future<void>.delayed(Duration.zero);
+        if (cancelled()) return const [];
+      }
+    }
+    if (lines.isNotEmpty) {
+      matches.add((
+        id: group.id,
+        place: group.place,
+        structure: group.structure,
+        lines: lines,
+      ));
+    }
+  }
+  return matches;
+}
+
+class AssetsScreen extends StatelessWidget {
+  const AssetsScreen(this.roster, {super.key});
+  final CharacterRoster roster;
+
+  @override
+  Widget build(BuildContext context) {
+    final pilot = roster.active;
+    if (pilot != null && roster.hasAssets(pilot)) {
+      return _Inventory(roster, pilot, key: ValueKey(pilot.id));
+    }
+    if (roster.busy) return const Center(child: CircularProgressIndicator());
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.inventory_2_outlined,
+              size: 44,
+              color: Color(0xff80deea),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              pilot?.name ?? 'Personal assets',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              pilot == null
+                  ? 'Add a pilot to view their assets.'
+                  : 'Sign in as ${pilot.name} to see items by location, including ship and container contents. Access is read-only.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            if (pilot != null)
+              Text(assetsScope, style: Theme.of(context).textTheme.bodySmall),
+            if (roster.error != null)
+              Text(
+                roster.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              icon: const Icon(Icons.lock_open_outlined),
+              label: Text(
+                !roster.ready
+                    ? 'Retry'
+                    : pilot == null
+                    ? 'Add pilot'
+                    : 'Authorize with EVE',
+              ),
+              onPressed: !roster.ready
+                  ? roster.load
+                  : pilot == null
+                  ? roster.add
+                  : () => roster.connectAssets(pilot),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Inventory extends StatefulWidget {
+  const _Inventory(this.roster, this.pilot, {super.key});
+  final CharacterRoster roster;
+  final Pilot pilot;
+  @override
+  State<_Inventory> createState() => _InventoryState();
+}
+
+class _InventoryState extends State<_Inventory> {
+  List<InventoryGroup> groups = [];
+  List<InventoryGroup> matches = [];
+  final rows = <Object>[];
+  int count = 0;
+  int searchVersion = 0;
+  Timer? debounce;
+  String progress = 'Loading inventory…';
+  bool searching = false;
+  final scroll = ScrollController();
+
+  @override
+  void dispose() {
+    debounce?.cancel();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void rebuildRows() {
+    rows.clear();
+    count = 0;
+    for (final group in matches) {
+      count += group.lines.length;
+      rows.add(group);
+      if (query.isNotEmpty || expanded.contains(group.id)) {
+        rows.addAll(group.lines);
+      }
+    }
+  }
+
+  Future<void> filter(String value) async {
+    final version = ++searchVersion;
+    bool cancelled() => !mounted || version != searchVersion;
+    final result = await searchInventory(groups, value, cancelled);
+    if (cancelled()) return;
+    if (value != query && scroll.hasClients) scroll.jumpTo(0);
+    setState(() {
+      query = value;
+      matches = result;
+      searching = false;
+      rebuildRows();
+    });
+  }
+
+  void search(String input) {
+    debounce?.cancel();
+    searchVersion++;
+    final value = input.trim().toLowerCase();
+    requestedQuery = value;
+    setState(() => searching = true);
+    debounce = Timer(const Duration(milliseconds: 200), () => filter(value));
+  }
+
+  final expanded = <int>{};
+  String query = '';
+  String requestedQuery = '';
+  bool loading = true;
+  bool reconnect = false;
+  bool missingNames = false;
+  final unavailable = <int>{};
+  final systemFallbacks = <int>{};
+  bool hasNumberedLocations = false;
+  bool lookupFailed = false;
+  String? error;
+
+  Future<void> authorizeLocations() async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Resolve locations'),
+        content: Text(
+          'Sign in as ${widget.pilot.name} to look up player structures. EVE only shares names this pilot can access. Other locations will keep their IDs.\n\n$structuresScope',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Authorize with EVE'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    await widget.roster.connectStructures(widget.pilot);
+    if (!mounted) return;
+    if (widget.roster.error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(widget.roster.error!)));
+      return;
+    }
+    await load();
+  }
+
+  Future<void> resolveLocations(List<InventoryGroup> updated) async {
+    final pending = updated.where((g) => g.structure).toList();
+    hasNumberedLocations = pending.isNotEmpty;
+    unavailable.clear();
+    systemFallbacks.clear();
+    lookupFailed = false;
+    if (pending.isEmpty) return;
+    final resolved = <int, String>{};
+    for (final group in pending) {
+      if (!mounted) return;
+      if (!widget.roster.hasStructures(widget.pilot)) break;
+      setState(
+        () => progress =
+            'Resolving location ${resolved.length + unavailable.length + 1} of ${pending.length}',
+      );
+      try {
+        final label = await widget.roster.structureName(widget.pilot, group.id);
+        if (label == null || label.trim().isEmpty) {
+          unavailable.add(group.id);
+        } else {
+          resolved[group.id] = label;
+        }
+      } catch (_) {
+        lookupFailed = true;
+        break;
+      }
+    }
+    // Include unattempted IDs when EVE throttles or interrupts private lookups.
+    final unresolved = pending.map((g) => g.id).toSet()
+      ..removeAll(resolved.keys);
+    if (mounted && unresolved.isNotEmpty) {
+      setState(() => progress = 'Looking up last known systems…');
+      try {
+        final systems = await widget.roster.lastKnownSystems(
+          widget.pilot,
+          unresolved,
+        );
+        for (final entry in systems.entries) {
+          systemFallbacks.add(entry.key);
+          resolved[entry.key] = '${entry.value} · Location #${entry.key}';
+        }
+      } catch (_) {
+        lookupFailed = true;
+      }
+    }
+    for (var i = 0; i < updated.length; i++) {
+      final group = updated[i];
+      final label = resolved[group.id];
+      if (label != null) {
+        updated[i] = (
+          id: group.id,
+          place: label,
+          structure: true,
+          lines: group.lines,
+        );
+      }
+    }
+    updated.sort((a, b) => a.place.compareTo(b.place));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    startWhenReady();
+  }
+
+  bool started = false;
+
+  @override
+  void didUpdateWidget(_Inventory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    startWhenReady();
+  }
+
+  void startWhenReady() {
+    if (started || widget.roster.busy) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || started || widget.roster.busy) return;
+      started = true;
+      load();
+    });
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      progress = 'Loading inventory…';
+      error = null;
+      reconnect = false;
+    });
+    try {
+      final items = await widget.roster.readAssets(
+        widget.pilot,
+        onPage: (page, total) {
+          if (!mounted) return false;
+          setState(() => progress = 'Inventory page $page of $total');
+          return true;
+        },
+      );
+      if (!mounted) return;
+      setState(() => progress = 'Looking up names for ${items.length} stacks…');
+      // Only public type and station/system IDs belong in the names request.
+      final types = items.map((a) => a.type).toSet();
+      final places = items
+          .where((a) => a.kind == 'station' || a.kind == 'solar_system')
+          .map((a) => a.location)
+          .toSet();
+      final names = <int, String>{};
+      missingNames = false;
+      for (final ids in [types, places]) {
+        if (ids.isEmpty) continue;
+        try {
+          names.addAll(await widget.roster.esi.skillNames(ids));
+        } catch (_) {
+          missingNames = true;
+        }
+        if (!mounted) return;
+      }
+      setState(() => progress = 'Organizing ${items.length} stacks…');
+      final updated = await prepareInventory(items, names);
+      if (!mounted) return;
+      if (updated.any((g) => g.structure)) {
+        // Let pilots browse while the individual structure requests finish.
+        groups = updated.toList();
+        debounce?.cancel();
+        await filter(requestedQuery);
+        if (!mounted) return;
+      }
+      await resolveLocations(updated);
+      if (!mounted) return;
+      groups = updated;
+      expanded.retainAll(groups.map((g) => g.id).toSet());
+      if (groups.length == 1) expanded.add(groups.single.id);
+      debounce?.cancel();
+      await filter(requestedQuery);
+    } on SignInFailure catch (e) {
+      searchVersion++;
+      searching = false;
+      matches = [];
+      rows.clear();
+      groups = [];
+      error = e.message;
+      reconnect = true;
+    } catch (_) {
+      error = 'Could not load your assets. Please retry.';
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = loading || widget.roster.busy;
+    final locations = matches.length;
+    return Column(
+      children: [
+        Container(
+          color: const Color(0xff142338),
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 12),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.pilot.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh assets',
+                    onPressed: disabled ? null : load,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+              TextField(
+                onChanged: search,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search items or locations',
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (loading) Text(progress),
+        if (loading || searching) const LinearProgressIndicator(),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              if (!disabled) await load();
+            },
+            child: ListView.builder(
+              controller: scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: rows.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (error != null) ...[
+                          Text(widget.roster.error ?? error!),
+                          TextButton(
+                            onPressed: disabled
+                                ? null
+                                : () async {
+                                    if (reconnect) {
+                                      await widget.roster.connectAssets(
+                                        widget.pilot,
+                                      );
+                                      if (!mounted ||
+                                          widget.roster.error != null) {
+                                        return;
+                                      }
+                                    }
+                                    await load();
+                                  },
+                            child: Text(reconnect ? 'Reconnect' : 'Retry'),
+                          ),
+                        ],
+                        if (missingNames)
+                          const Text(
+                            'Some names are unavailable. Refresh to retry.',
+                          ),
+                        if (hasNumberedLocations &&
+                            !widget.roster.hasStructures(widget.pilot))
+                          TextButton.icon(
+                            onPressed: disabled ? null : authorizeLocations,
+                            icon: const Icon(Icons.location_searching),
+                            label: const Text('Resolve locations'),
+                          ),
+                        if (lookupFailed)
+                          const Text(
+                            'Some location lookups failed. Refresh to retry.',
+                          ),
+                        if (rows.isNotEmpty)
+                          Text(
+                            '$count ${count == 1 ? "stack" : "stacks"} · $locations ${locations == 1 ? "location" : "locations"}',
+                          )
+                        else if (!loading && error == null)
+                          Text(
+                            query.isEmpty
+                                ? 'No assets found'
+                                : 'No matching assets',
+                          ),
+                      ],
+                    ),
+                  );
+                }
+                final row = rows[index - 1];
+                if (row is InventoryGroup) {
+                  final open = query.isNotEmpty || expanded.contains(row.id);
+                  return ListTile(
+                    tileColor: const Color(0xff18263a),
+                    leading: const Icon(Icons.location_on_outlined),
+                    title: Text(row.place),
+                    subtitle: systemFallbacks.contains(row.id)
+                        ? const Text(
+                            'Last known system · Structure name unavailable',
+                          )
+                        : unavailable.contains(row.id)
+                        ? const Text('Name unavailable to this pilot')
+                        : null,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('${row.lines.length}'),
+                        if (query.isEmpty)
+                          Icon(open ? Icons.expand_less : Icons.expand_more),
+                      ],
+                    ),
+                    onTap: query.isNotEmpty
+                        ? null
+                        : () => setState(() {
+                            if (!expanded.remove(row.id)) expanded.add(row.id);
+                            rebuildRows();
+                          }),
+                  );
+                }
+                final line = row as InventoryLine;
+                final quantity = line.quantity.toString().replaceAllMapped(
+                  RegExp(r'\d(?=(\d{3})+$)'),
+                  (m) => '${m[0]},',
+                );
+                return ListTile(
+                  dense: true,
+                  title: Text(line.name),
+                  subtitle: Text(line.path),
+                  trailing: Text(
+                    '× $quantity',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

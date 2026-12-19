@@ -158,6 +158,107 @@ void main() {
       ));
     },
   );
+  test(
+    'asset consent preserves wallet scope and requests all inventory pages',
+    () async {
+      final basic = await sso.login();
+      requestedScopes = '$skillsScope $queueScope $walletScope $assetsScope';
+      claims['scp'] = [skillsScope, queueScope, walletScope];
+      await expectLater(
+        sso.login(wallet: true, assets: true),
+        throwsA(isA<SignInFailure>()),
+      );
+      claims['scp'] = requestedScopes.split(' ');
+      final session = await sso.login(wallet: true, assets: true);
+      expect(session.walletAccess, isTrue);
+      final calls = <int>[];
+      final esi = Esi(
+        MockClient((request) async {
+          expect(request.url.path, '/characters/42/assets');
+          expect(request.headers['Authorization'], 'Bearer ${session.access}');
+          final page = int.parse(request.url.queryParameters['page']!);
+          calls.add(page);
+          return Response(
+            jsonEncode([
+              {
+                'item_id': page,
+                'location_id': 6001,
+                'location_flag': 'Hangar',
+                'location_type': 'station',
+                'type_id': 34,
+                'quantity': 20,
+                'is_singleton': false,
+              },
+            ]),
+            200,
+            headers: {'X-Pages': '2'},
+          );
+        }),
+      );
+      await expectLater(esi.assets(basic), throwsA(isA<SignInFailure>()));
+      expect(calls, isEmpty);
+      expect((await esi.assets(session)).map((a) => a.id), [1, 2]);
+      expect(calls, [1, 2]);
+      calls.clear();
+      await esi.assets(
+        session,
+        onPage: (page, pages) {
+          expect(pages, 2);
+          return false;
+        },
+      );
+      expect(calls, [1]);
+    },
+  );
+  test(
+    'structure lookup is scoped, handles denial and keeps names private',
+    () async {
+      final basic = await sso.login();
+      requestedScopes =
+          '$skillsScope $queueScope $walletScope $assetsScope $structuresScope';
+      claims['scp'] = [skillsScope, queueScope, walletScope, assetsScope];
+      await expectLater(
+        sso.login(wallet: true, assets: true, structures: true),
+        throwsA(isA<SignInFailure>()),
+      );
+      claims['scp'] = requestedScopes.split(' ');
+      final session = await sso.login(
+        wallet: true,
+        assets: true,
+        structures: true,
+      );
+      final calls = <String>[];
+      final esi = Esi(
+        MockClient((r) async {
+          calls.add(r.url.path);
+          expect(r.headers['Authorization'], 'Bearer ${session.access}');
+          return switch (r.url.path) {
+            '/universe/structures/1012345678901' => Response(
+              '{"name":"Test citadel","solar_system_id":30000142}',
+              200,
+            ),
+            '/universe/structures/1012345678902' => Response('{}', 403),
+            _ => Response('{}', 429),
+          };
+        }),
+      );
+      await expectLater(
+        esi.structureInfo(basic, 1012345678901),
+        throwsA(isA<SignInFailure>()),
+      );
+      expect(calls, isEmpty);
+      expect(await esi.structureInfo(session, 1012345678901), (
+        name: 'Test citadel',
+        system: 30000142,
+      ));
+      expect(await esi.structureInfo(session, 1012345678902), isNull);
+      await expectLater(
+        esi.structureInfo(session, 1012345678903),
+        throwsStateError,
+      );
+      expect(await esi.skillNames([]), isEmpty);
+    },
+  );
   test('wallet-only consent, journal pages and transaction cursors', () async {
     final basic = await sso.login();
     requestedScopes = '$skillsScope $queueScope $walletScope';

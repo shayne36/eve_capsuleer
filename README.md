@@ -14,6 +14,18 @@ Choose a character on Home and open **Wallet**. If prompted, tap **Authorize wit
 
 **Journal** lists credits and debits with descriptions and resulting balances when supplied. **Transactions** shows market purchases and sales with quantities, unit prices and signed totals before fees. Times are UTC. Pull down to refresh or tap **Load older entries** at the bottom of a list. Wallet history stays in memory only.
 
+## Personal assets
+
+Enable `esi-assets.read_assets.v1` for the app in [CCP My Applications](https://developers.eveonline.com/applications). Select a pilot on Home, open **Assets** and tap **Authorize with EVE** for that same pilot. This adds read-only inventory access alongside existing permissions.
+
+Expand a location to see stacks, quantities and storage paths. Search by item, location or container to expand matching groups automatically. Pull down to refresh all inventory pages. Items inside ships and containers appear under their outer location. Public name lookups use only type, station and system IDs.
+
+For numbered locations, enable `esi-universe.read_structures.v1` in [CCP My Applications](https://developers.eveonline.com/applications). In **Assets**, tap **Resolve locations** and authorize the same pilot. The app checks each unresolved location against EVE's structure endpoint. The permission lets the app request names but does not change the pilot's access to a structure. Inaccessible or missing structures keep their IDs. Structure names are kept in the current pilot's inventory view, separate from public names.
+
+On each load and refresh, Assets checks every unresolved structure for a **last known system**. This includes new locations, pilots without structure permissions and locations skipped when EVE interrupts lookups. For authorized pilots, the app first checks systems EVE returned to that pilot during this session. For missing matches it downloads the [EVE Ref public structures directory](https://docs.everef.net/datasets/structures) and matches IDs locally. It sends no pilot credentials or inventory IDs to EVE Ref. The public directory is cached in memory for six hours. Historical matches do not confirm current access. Search by system name or location ID. Unmatched locations keep their numeric ID.
+
+For large inventories, Assets shows page progress and groups stacks in the background. Search waits briefly for typing to pause. Leaving the tab stops further inventory page requests after the current page finishes.
+
 ## Corporations
 
 On **Home → Corporations**, each profile shows the ticker, member count, saved pilots, CEO, alliance, founding date and tax rates when available. Public details require no extra permissions.

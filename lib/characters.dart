@@ -117,6 +117,66 @@ class CharacterRoster extends ChangeNotifier {
       _signIn(expected: pilot, homeDetails: true);
 
   bool hasWallet(Pilot pilot) => _sessions[pilot.id]?.walletAccess == true;
+  bool hasAssets(Pilot pilot) => _sessions[pilot.id]?.assetsAccess == true;
+  bool hasStructures(Pilot pilot) =>
+      _sessions[pilot.id]?.structuresAccess == true;
+  Future<void> connectStructures(Pilot pilot) =>
+      _signIn(expected: pilot, assets: true, structures: true);
+  final _knownSystems = <int, Map<int, int>>{};
+
+  Future<String?> structureName(Pilot pilot, int id) async {
+    if (active?.id != pilot.id || !hasStructures(pilot) || !hasAssets(pilot)) {
+      throw const SignInFailure('Sign in to resolve locations.');
+    }
+    final info = await esi.structureInfo(await _validSession(pilot), id);
+    final system = info?.system;
+    if (system != null && active?.id == pilot.id) {
+      (_knownSystems[pilot.id] ??= {})[id] = system;
+    }
+    return info?.name;
+  }
+
+  Future<Map<int, String>> lastKnownSystems(Pilot pilot, Set<int> ids) async {
+    if (active?.id != pilot.id || !hasAssets(pilot) || ids.isEmpty) {
+      return {};
+    }
+    final known = hasStructures(pilot)
+        ? _knownSystems[pilot.id] ?? <int, int>{}
+        : <int, int>{};
+    Map<int, int> directory = {};
+    if (ids.any((id) => !known.containsKey(id))) {
+      try {
+        directory = await esi.publicStructureSystems();
+      } catch (_) {
+        // Offline directory lookups must not hide systems previously returned by EVE.
+      }
+    }
+    final systems = <int, int>{};
+    for (final id in ids) {
+      final system = known[id] ?? directory[id];
+      if (system != null) systems[id] = system;
+    }
+    if (systems.isEmpty) return {};
+    final names = await esi.skillNames(systems.values);
+    return {
+      for (final entry in systems.entries)
+        if (names[entry.value] != null) entry.key: names[entry.value]!,
+    };
+  }
+
+  Future<void> connectAssets(Pilot pilot) =>
+      _signIn(expected: pilot, assets: true);
+
+  Future<List<Asset>> readAssets(
+    Pilot pilot, {
+    bool Function(int, int)? onPage,
+  }) async {
+    if (active?.id != pilot.id || !hasAssets(pilot)) {
+      throw const SignInFailure('Sign in to view this inventory.');
+    }
+    return esi.assets(await _validSession(pilot), onPage: onPage);
+  }
+
   bool hasHome(Pilot pilot) => _sessions[pilot.id]?.homeAccess == true;
   Future<void> connectWallet(Pilot pilot) =>
       _signIn(expected: pilot, wallet: true);
@@ -182,6 +242,8 @@ class CharacterRoster extends ChangeNotifier {
     Pilot? expected,
     bool homeDetails = false,
     bool wallet = false,
+    bool assets = false,
+    bool structures = false,
     CorpReport? report,
   }) => _run(() async {
     if (!ready || !configured) return;
@@ -189,6 +251,8 @@ class CharacterRoster extends ChangeNotifier {
     final session = await sso.login(
       homeDetails: homeDetails || previous?.homeAccess == true,
       wallet: wallet || previous?.walletAccess == true,
+      assets: assets || previous?.assetsAccess == true,
+      structures: structures || previous?.structuresAccess == true,
       reports: {...?previous?.reports, ?report},
     );
     if (expected != null && session.id != expected.id) {
@@ -227,6 +291,7 @@ class CharacterRoster extends ChangeNotifier {
   Future<void> remove(int id) => _run(() async {
     final wasActive = id == active?.id;
     await _save(_entries.where((e) => e.pilot.id != id).toList());
+    _knownSystems.remove(id);
     if (wasActive && active != null) await _fetch();
   });
 
