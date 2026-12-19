@@ -10,6 +10,7 @@ import 'characters.dart';
 import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
+import 'item_database.dart';
 
 final _categoryIndex = zlib.decode(base64Decode(assetCategoryIndex));
 
@@ -17,27 +18,8 @@ String assetCategory(int type) => type >= 0 && type < _categoryIndex.length
     ? assetCategoryNames[_categoryIndex[type]]
     : assetCategoryNames.first;
 
-IconData _categoryIcon(String name) => switch (name) {
-  'Ship' || 'Fighter' => Icons.rocket_launch_outlined,
-  'Module' || 'Structure Module' || 'Subsystem' => Icons.settings_outlined,
-  'Apparel' => Icons.checkroom,
-  'Blueprint' => Icons.description_outlined,
-  'Charge' => Icons.bolt,
-  'Drone' => Icons.hub_outlined,
-  'Implant' || 'Decryptors' => Icons.memory,
-  'Material' || 'Asteroid' || 'Mining' => Icons.diamond_outlined,
-  'Skill' || 'Expert Systems' => Icons.school_outlined,
-  'SKINs' || 'Personalization' => Icons.palette_outlined,
-  'Structure' || 'Station' || 'Starbase' => Icons.business_outlined,
-  'Planetary Commodities' ||
-  'Planetary Resources' ||
-  'Celestial' => Icons.public,
-  'Commodity' || 'Deployable' => Icons.inventory_2_outlined,
-  'Uncategorized' => Icons.help_outline,
-  _ => Icons.category_outlined,
-};
-
 typedef InventoryLine = ({
+  int type,
   String category,
   int location,
   String name,
@@ -109,6 +91,7 @@ List<InventoryGroup> groupAssets(List<Asset> items, Map<int, String> names) {
           ].join(' › ');
     final name = label(item);
     group.lines.add((
+      type: item.type,
       category: assetCategory(item.type),
       location: id,
       name: name,
@@ -736,7 +719,7 @@ class _InventoryState extends State<_Inventory> {
                   return ListTile(
                     tileColor: const Color(0xff18263a),
                     leading: Icon(
-                      _categoryIcon(row.name),
+                      itemCategoryIcon(row.name),
                       color: const Color(0xff83e7f3),
                     ),
                     title: Text(row.name),
@@ -792,6 +775,8 @@ class _InventoryState extends State<_Inventory> {
                 return ListTile(
                   dense: true,
                   title: Text(line.name),
+                  onTap: () =>
+                      openDatabase(context, widget.roster, type: line.type),
                   subtitle: Text(
                     byCategory
                         ? '${places[line.location]}${systemFallbacks.contains(line.location) ? " · Last known system" : ""}\n${line.path}'

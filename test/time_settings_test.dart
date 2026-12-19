@@ -67,6 +67,10 @@ void main() {
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       Future<void> tap(String label) async {
+        if (label == 'Settings') {
+          await tester.scrollUntilVisible(find.text(label), 120);
+          await tester.pumpAndSettle();
+        }
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }

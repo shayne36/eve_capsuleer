@@ -7,6 +7,7 @@ import 'cache_widgets.dart';
 import 'contracts.dart';
 import 'fittings.dart';
 import 'industry.dart';
+import 'item_database.dart';
 import 'mail.dart';
 import 'market_orders.dart';
 import 'planetary.dart';
@@ -34,7 +35,8 @@ enum PilotTool {
   mail('Mail', Icons.mail_outline, title: 'EVE Mail'),
   fittings('Fittings', Icons.build_outlined),
   social('Social', Icons.groups_outlined),
-  calendar('Calendar', Icons.calendar_month_outlined);
+  calendar('Calendar', Icons.calendar_month_outlined),
+  database('Database', Icons.storage_outlined);
 
   const PilotTool(this.label, this.icon, {String? title})
     : title = title ?? label;
@@ -43,6 +45,10 @@ enum PilotTool {
 
   void open(BuildContext context, CharacterRoster roster, Pilot pilot) {
     if (roster.busy || roster.active?.id != pilot.id) return;
+    if (this == database) {
+      openDatabase(context, roster);
+      return;
+    }
     if (this == plans) {
       openPlans(context, roster);
       return;
@@ -143,7 +149,8 @@ enum PilotTool {
                     ],
                   ),
                   alerts => QueueTools(roster),
-                  plans => throw StateError('Plans use their own route'),
+                  plans ||
+                  database => throw StateError('Tool uses its own route'),
                 };
               },
             ),

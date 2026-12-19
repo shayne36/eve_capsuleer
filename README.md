@@ -12,7 +12,7 @@ Previously saved characters keep their existing access. Use the prompts on indiv
 
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
-On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social or Calendar. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social, Calendar or Database. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
 New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** or **Location & ship** on Home and approve access for that same pilot. Home shows the dock name when available, otherwise the solar system. Home and Character details show the ship’s custom name and hull type.
 
@@ -104,6 +104,21 @@ Open **More → Fittings** or tap **Fittings** on the character page.
 - **On device → Import from clipboard** opens a text editor. Use **Paste EFT**, review one fit and tap **Save on device**. You can type or edit the text before saving. Capsuleer checks the header and keeps the original module lines, including charges and offline flags. It does not simulate the fit or verify module compatibility.
 
 Local fits use secure storage on the device, separately for each character. They remain available if you remove and later reconnect that character. Use the trash icon and confirm to remove a local copy. The app never writes to the character’s fittings in EVE.
+
+## Item and ship database
+
+Open **More → Database** or use the **Database** shortcut on a character page. Browse a category and group, or search by English name or numeric type ID. Search within a category to narrow results. Tap an item in **Assets** to open that type directly. Back returns to your previous list.
+
+**Overview** shows the description, physical properties and bonuses when available. **Attributes** lists base stats before pilot skills or fittings. **Skills** compares direct requirements with your selected pilot’s active levels. The five boxes show trained levels, with the required level outlined. Use **Add to skill plan** to choose a target level in a local plan. The planner includes prerequisites.
+
+The bundled catalog works offline and needs no EVE sign-in. Ship renders and item icons load on demand and use the image cache. The catalog reflects the CCP build shown in Database. New or unpublished items may be missing.
+
+To refresh the catalog, extract these JSON Lines tables from [CCP’s static data export](https://developers.eveonline.com/static-data) into one folder. Use the same build as the skill catalog.
+
+- `_sde`, `categories`, `groups`, `types`, `races`, `metaGroups`
+- `dogmaAttributes`, `dogmaAttributeCategories`, `dogmaUnits`, `typeDogma`, `typeBonus`
+
+Keep the `.jsonl` extensions. Run `dart tool/update_item_database.dart build/catalog-sde` from the project root, replacing the folder as needed. Rebuild the app to include the updated `assets/item_database.bin`.
 
 ## Calendar
 
