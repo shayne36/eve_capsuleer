@@ -208,6 +208,7 @@ class MoreScreen extends StatelessWidget {
       PilotTool.mail.title: PilotTool.mail.icon,
       PilotTool.fittings.title: PilotTool.fittings.icon,
       PilotTool.social.title: PilotTool.social.icon,
+      PilotTool.calendar.title: PilotTool.calendar.icon,
       PilotTool.industry.title: PilotTool.industry.icon,
       PilotTool.planetary.title: PilotTool.planetary.icon,
       PilotTool.market.title: PilotTool.market.icon,
@@ -219,7 +220,7 @@ class MoreScreen extends StatelessWidget {
     return ListView(
       children: items.entries.map((item) {
         return ListTile(
-          minTileHeight: 52,
+          minTileHeight: 48,
           leading: Icon(item.value),
           title: Text(item.key),
           trailing: const Icon(Icons.chevron_right),
@@ -228,6 +229,7 @@ class MoreScreen extends StatelessWidget {
               PilotTool.mail,
               PilotTool.fittings,
               PilotTool.social,
+              PilotTool.calendar,
               PilotTool.industry,
               PilotTool.planetary,
               PilotTool.market,

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'assets.dart';
+import 'calendar.dart';
 import 'characters.dart';
 import 'cache_widgets.dart';
 import 'contracts.dart';
@@ -32,7 +33,8 @@ enum PilotTool {
   planetary('Planetary', Icons.public, title: 'Planetary Industry'),
   mail('Mail', Icons.mail_outline, title: 'EVE Mail'),
   fittings('Fittings', Icons.build_outlined),
-  social('Social', Icons.groups_outlined);
+  social('Social', Icons.groups_outlined),
+  calendar('Calendar', Icons.calendar_month_outlined);
 
   const PilotTool(this.label, this.icon, {String? title})
     : title = title ?? label;
@@ -85,6 +87,11 @@ enum PilotTool {
                 return switch (this) {
                   assets => AssetsScreen(roster),
                   mail => MailScreen(roster, pilot, key: ValueKey(pilot.id)),
+                  calendar => CalendarScreen(
+                    roster,
+                    pilot,
+                    key: ValueKey(pilot.id),
+                  ),
                   social => SocialScreen(
                     roster,
                     pilot,

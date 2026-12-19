@@ -145,6 +145,7 @@ class EveCache {
         'assets' => ('Assets', const Duration(hours: 1)),
         'wallet' => ('Wallet', const Duration(minutes: 15)),
         'mail' => ('Mail headers', const Duration(minutes: 15)),
+        'calendar' => ('Calendar', const Duration(minutes: 15)),
         'orders' ||
         'contracts' => ('Market and contracts', const Duration(minutes: 15)),
         'planets' => ('Planetary Industry', const Duration(minutes: 30)),

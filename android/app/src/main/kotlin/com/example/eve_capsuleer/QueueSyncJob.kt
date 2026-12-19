@@ -67,6 +67,8 @@ class QueueSyncJob : JobService() {
                 "lastAttempt" to data.getLong("lastAttempt", 0L),
                 "mailTotal" to data.getInt("mailTotal", 0),
                 "mailUpdated" to data.getInt("mailUpdated", 0),
+                "calendarTotal" to data.getInt("calendarTotal", 0),
+                "calendarUpdated" to data.getInt("calendarUpdated", 0),
                 "planetTotal" to data.getInt("planetTotal", 0),
                 "planetUpdated" to data.getInt("planetUpdated", 0),
                 "updated" to data.getInt("updated", 0),
@@ -194,11 +196,17 @@ class QueueSyncJob : JobService() {
         for (row in planets.orEmpty()) {
             state.syncPlanets(row.getValue("id"), row.getValue("name"), row.getValue("schedule"), refreshNow = false)
         }
+        val calendars = result?.get("calendars") as? List<Map<String, String>>
+        for (row in calendars.orEmpty()) {
+            state.syncCalendar(row.getValue("id"), row.getValue("name"), row.getValue("schedule"), refreshNow = false)
+        }
         val updated = state.syncAll(rows.orEmpty())
-        if (updated == 0 && !planets.isNullOrEmpty()) state.refresh()
+        if (updated == 0 && (!planets.isNullOrEmpty() || !calendars.isNullOrEmpty())) state.refresh()
         data.edit().putLong("lastAttempt", System.currentTimeMillis())
             .putInt("mailTotal", result?.get("mailTotal") as? Int ?: 0)
             .putInt("mailUpdated", mail.orEmpty().size)
+            .putInt("calendarTotal", result?.get("calendarTotal") as? Int ?: 0)
+            .putInt("calendarUpdated", calendars.orEmpty().size)
             .putInt("planetTotal", result?.get("planetTotal") as? Int ?: 0)
             .putInt("planetUpdated", result?.get("planetUpdated") as? Int ?: 0)
             .putInt("updated", updated).putInt("total", total).apply()

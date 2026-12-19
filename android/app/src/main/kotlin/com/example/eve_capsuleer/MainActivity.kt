@@ -65,12 +65,17 @@ class MainActivity : FlutterActivity() {
                     }
                     "settings" -> result.success(queue.settings(id))
                     "mailSettings" -> result.success(queue.mailSettings(id))
+                    "calendarSettings" -> result.success(queue.calendarSettings(id))
+                    "calendarSync" -> {
+                        queue.syncCalendar(id, call.argument<String>("name")!!, call.argument<String>("schedule")!!)
+                        result.success(queue.calendarSettings(id))
+                    }
                     "planetSettings" -> result.success(queue.planetSettings(id))
                     "planetSync" -> {
                         queue.syncPlanets(id, call.argument<String>("name")!!, call.argument<String>("schedule")!!)
                         result.success(queue.planetSettings(id))
                     }
-                    "configure", "test", "planetConfigure", "mailConfigure" -> {
+                    "configure", "test", "planetConfigure", "mailConfigure", "calendarConfigure" -> {
                         val enable = if (call.method == "mailConfigure") call.argument<Boolean>("enabled") == true
                             else call.method == "test" || call.argument<Boolean>("completion") == true || call.argument<Int>("minutes") != 0
                         if (enable && Build.VERSION.SDK_INT >= 33 &&
@@ -98,6 +103,12 @@ class MainActivity : FlutterActivity() {
         if (call.method == "mailConfigure") {
             queue.configureMail(id, call.argument<Boolean>("enabled") == true, call.argument<Number>("latest")!!.toLong())
             result.success(queue.mailSettings(id))
+            return
+        }
+        if (call.method == "calendarConfigure") {
+            queue.syncCalendar(id, call.argument<String>("name")!!, call.argument<String>("schedule")!!,
+                call.argument<Int>("minutes")!!)
+            result.success(queue.calendarSettings(id))
             return
         }
         if (call.method == "planetConfigure") {

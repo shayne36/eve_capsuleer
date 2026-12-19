@@ -187,6 +187,62 @@ void main() {
     },
   );
 
+  test('a partial calendar cannot replace the last complete schedule or cache the description', () async {
+    final session = (FakeSso()..pilotGrants[1] = {PilotAccess.calendar}).issue(
+      1,
+    );
+    var failed = false;
+    final api = Esi(
+      MockClient((request) async {
+        if (request.url.path.endsWith('/calendar/1')) {
+          return Response(
+            jsonEncode({
+              'date': '2030-01-01T00:00:00Z',
+              'event_id': 1,
+              'duration': 60,
+              'owner_name': 'Test',
+              'text': 'Private description',
+            }),
+            200,
+          );
+        }
+        if (request.url.queryParameters.containsKey('from_event')) {
+          return failed ? Response('', 503) : Response('[]', 200);
+        }
+        return Response(
+          jsonEncode([
+            for (var i = 1; i <= 50; i++)
+              {
+                'event_id': i,
+                'event_date': '2030-01-01T00:00:00Z',
+                'title': failed ? 'Changed' : 'Original',
+              },
+          ]),
+          200,
+        );
+      }),
+      cache: cache,
+    );
+    expect(await api.calendar(session), hasLength(50));
+    expect(
+      (await api.calendarDetail(session, 1)).description,
+      'Private description',
+    );
+    expect(db.values.single['category'], 'Calendar');
+    expect(
+      utf8.decode(db.values.single['data'] as Uint8List),
+      isNot(contains('Private')),
+    );
+    failed = true;
+    now = now.add(const Duration(hours: 1));
+    expect((await api.calendar(session)).first.title, 'Original');
+    expect(cache.staleCategory(1, 'Calendar'), isTrue);
+    await expectLater(
+      withCacheMode(CacheMode.sync, () => api.calendar(session)),
+      throwsStateError,
+    );
+  });
+
   test(
     'mail bodies and role-restricted corporation responses bypass storage',
     () async {

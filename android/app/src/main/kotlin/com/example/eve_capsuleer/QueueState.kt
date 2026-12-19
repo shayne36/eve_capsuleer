@@ -91,12 +91,14 @@ class QueueState(private val context: Context) {
         val edit = prefs.edit()
         for (id in ids - current.toSet()) {
             for (field in listOf("name","queue","minutes","completion","since","synced",
-                "planetMinutes","planets","planetSent","mailLatest")) edit.remove("$id.$field")
+                "planetMinutes","planets","planetSent","mailLatest",
+                "calendarMinutes","calendar","calendarSent")) edit.remove("$id.$field")
             manager.cancel(id, 1)
             manager.cancel(id, 2)
             manager.cancel(id, 3)
             manager.cancel(id, 4)
             manager.cancel(id, 5)
+            manager.cancel(id, 6)
         }
         if (ids != current.toSet()) edit.remove("lastAttempt").remove("updated").remove("total")
         edit.putStringSet("pilots", current.toSet()).putString("active",active).apply()
@@ -151,6 +153,30 @@ class QueueState(private val context: Context) {
             notify(id, 5, "$pilot · EVE Mail", if (result.newUnread == 1) "New unread message"
                 else "${result.newUnread} new unread messages")
         }
+    }
+
+    fun calendarSettings(id: String): Map<String, Any?> {
+        val minutes = prefs.getInt("$id.calendarMinutes", 0)
+        val blocked = !manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 26 &&
+            manager.getNotificationChannel("calendar")?.importance == NotificationManager.IMPORTANCE_NONE)
+        return mapOf("minutes" to minutes, "message" to
+            if (blocked && minutes > 0) "Enable calendar notifications in Android settings." else null)
+    }
+
+    fun syncCalendar(id: String, name: String, schedule: String, minutes: Int? = null, refreshNow: Boolean = true) {
+        if (id !in ids) return
+        val lead = minutes ?: prefs.getInt("$id.calendarMinutes", 0)
+        if (lead == 0 && minutes == null) return
+        val editor = prefs.edit()
+        if (lead == 0) {
+            editor.remove("$id.calendarMinutes").remove("$id.calendar").remove("$id.calendarSent")
+            manager.cancel(id, 6)
+        } else {
+            editor.putInt("$id.calendarMinutes", lead).putString("$id.name", name)
+                .putString("$id.calendar", schedule)
+        }
+        editor.apply()
+        if (refreshNow) refresh()
     }
 
     fun planetSettings(id: String): Map<String, Any?> {
@@ -210,6 +236,7 @@ class QueueState(private val context: Context) {
         if (!manager.areNotificationsEnabled()) return
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             val (destination, label) = when (key) {
+                6 -> "calendar" to "Calendar reminders"
                 5 -> "mail" to "EVE Mail"
                 4 -> "extractors" to "Planetary extractors"
                 else -> channel to "Training queue"
@@ -234,14 +261,27 @@ class QueueState(private val context: Context) {
         val edit = prefs.edit()
         for (id in ids) {
             val name = prefs.getString("$id.name",null) ?: "EVE Capsuleer"
+            val eventLead = prefs.getInt("$id.calendarMinutes", 0)
+            if (eventLead > 0) {
+                val sent = prefs.getStringSet("$id.calendarSent", null).orEmpty()
+                val events = calendarEvents(prefs.getString("$id.calendar", "{}")!!)
+                val alerts = upcomingAlerts(events, eventLead, now, sent)
+                next = minOf(next, alerts.next)
+                if (alerts.due.isNotEmpty()) {
+                    notify(id, 6, "$name · EVE Calendar", alerts.due.joinToString("\n") {
+                        "Event starts at ${queueTimestamp(it.at, eveTime)}"
+                    })
+                }
+                if (alerts.sent != sent) edit.putStringSet("$id.calendarSent", alerts.sent)
+            }
             val planetLead = prefs.getInt("$id.planetMinutes", 0)
             if (planetLead > 0) {
                 val sent = prefs.getStringSet("$id.planetSent", null).orEmpty()
-                val alerts = extractorAlerts(programs(prefs.getString("$id.planets", "{}")!!), planetLead, now, sent)
+                val alerts = upcomingAlerts(programs(prefs.getString("$id.planets", "{}")!!), planetLead, now, sent)
                 next = minOf(next, alerts.next)
                 if (alerts.due.isNotEmpty()) {
                     notify(id, 4, "$name · Extraction ending soon", alerts.due.joinToString("\n") {
-                        "${it.label} · ${queueTimestamp(it.end, eveTime)}"
+                        "${it.label} · ${queueTimestamp(it.at, eveTime)}"
                     })
                 }
                 if (alerts.sent != sent) edit.putStringSet("$id.planetSent", alerts.sent)

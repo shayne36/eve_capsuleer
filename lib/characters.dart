@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'calendar_data.dart';
 import 'contract.dart';
 import 'eve_cache.dart';
 import 'eve_sso.dart';
@@ -196,6 +197,7 @@ class CharacterRoster extends ChangeNotifier {
     esi.clearMemory();
     _knownSystems.clear();
     planetReports.clear();
+    calendars.clear();
     for (final session
         in _sessions.values.where((s) => s.access.isEmpty).toList()) {
       _forget(session.id);
@@ -207,6 +209,7 @@ class CharacterRoster extends ChangeNotifier {
     _sessions.remove(id);
     summaries.remove(id);
     planetReports.remove(id);
+    calendars.remove(id);
     jumpFatigue.remove(id);
     _knownSystems.remove(id);
     lastUpdated.remove(id);
@@ -240,6 +243,7 @@ class CharacterRoster extends ChangeNotifier {
     lastUpdated.removeWhere((id, _) => !ids.contains(id));
     corporations.removeWhere((id, _) => !ids.contains(id));
     planetReports.removeWhere((id, _) => !ids.contains(id));
+    calendars.removeWhere((id, _) => !ids.contains(id));
     mailRevision.removeWhere((id, _) => !ids.contains(id));
   }
 
@@ -377,6 +381,32 @@ class CharacterRoster extends ChangeNotifier {
           : a.title.toLowerCase().compareTo(b.title.toLowerCase());
     });
     return (fits: fits, names: names);
+  }
+
+  final calendars = <int, List<CalendarEvent>>{};
+  Future<void> connectCalendar(Pilot pilot) =>
+      _signIn(expected: pilot, pilotAccess: {PilotAccess.calendar});
+
+  void _checkCalendar(Pilot pilot) {
+    if (_disposed ||
+        active?.id != pilot.id ||
+        !canRead(pilot, PilotAccess.calendar)) {
+      throw const SignInFailure('Sign in to read this pilot’s calendar.');
+    }
+  }
+
+  Future<List<CalendarEvent>> calendar(Pilot pilot) async {
+    _checkCalendar(pilot);
+    final events = await esi.calendar(await _validSession(pilot));
+    _checkCalendar(pilot);
+    return calendars[pilot.id] = events;
+  }
+
+  Future<CalendarDetail> calendarDetail(Pilot pilot, int id) async {
+    _checkCalendar(pilot);
+    final detail = await esi.calendarDetail(await _validSession(pilot), id);
+    _checkCalendar(pilot);
+    return detail;
   }
 
   final mailRevision = <int, int>{};
@@ -782,6 +812,7 @@ class CharacterRoster extends ChangeNotifier {
     bool headless = false,
     Map<Pilot, PlanetaryReport?>? planetUpdates,
     Map<Pilot, MailPage?>? mailUpdates,
+    Map<Pilot, List<CalendarEvent>?>? calendarUpdates,
   }) async {
     if (!ready || busy || _disposed) return null;
     final results = <Pilot, List<Training>>{};
@@ -801,7 +832,10 @@ class CharacterRoster extends ChangeNotifier {
               PilotAccess.planets,
             );
             final readMail = session.pilotAccess.contains(PilotAccess.mail);
-            final (rows, fresh, report, mail) = await (
+            final readCalendar = session.pilotAccess.contains(
+              PilotAccess.calendar,
+            );
+            final (rows, fresh, report, mail, events) = await (
               session.queueAccess
                   ? _loadQueue(session)
                   : Future<List<Training>?>.value(),
@@ -814,8 +848,13 @@ class CharacterRoster extends ChangeNotifier {
               mailUpdates != null && readMail
                   ? _optional(() => esi.mailHeaders(session))
                   : Future<MailPage?>.value(),
+              calendarUpdates != null && readCalendar
+                  ? _optional(() => esi.calendar(session))
+                  : Future<List<CalendarEvent>?>.value(),
             ).wait;
             if (_cancelSync || _disposed) break;
+            if (readCalendar) calendarUpdates?[entry.pilot] = events;
+            if (!headless && events != null) calendars[id] = events;
             if (readMail) mailUpdates?[entry.pilot] = mail;
             if (!headless && mail != null) {
               mailRevision[id] = (mailRevision[id] ?? 0) + 1;

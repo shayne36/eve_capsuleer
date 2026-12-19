@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:jose/jose.dart';
 
+import 'calendar_data.dart';
 import 'contract.dart';
 import 'eve_cache.dart';
 import 'fitting_data.dart';
@@ -20,7 +21,7 @@ import 'isk.dart';
 
 const callback = 'eveauth-capsuleer://sso/callback';
 const newPilotNotice =
-    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail, fittings, contacts, standings and corporation reports. Your corporation roles determine which reports you can view.';
+    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail, calendar events, fittings, contacts, standings and corporation reports. Your corporation roles determine which reports you can view.';
 const skillsScope = 'esi-skills.read_skills.v1';
 const queueScope = 'esi-skills.read_skillqueue.v1';
 
@@ -34,6 +35,7 @@ enum PilotAccess {
   mining('Mining ledger', 'esi-industry.read_character_mining.v1'),
   planets('Planetary Industry', 'esi-planets.manage_planets.v1'),
   mail('EVE Mail', 'esi-mail.read_mail.v1'),
+  calendar('Calendar', 'esi-calendar.read_calendar_events.v1'),
   fittings('Fittings', 'esi-fittings.read_fittings.v1'),
   contacts('Contacts and labels', 'esi-characters.read_contacts.v1'),
   standings('NPC standings', 'esi-characters.read_standings.v1');
@@ -1018,8 +1020,10 @@ class Esi {
           },
         )
         .timeout(const Duration(seconds: 15));
-    // Bodies are only fetched on an explicit open. Assets commit as one unit.
-    if (resource == 'assets' || RegExp(r'^mail/\d+$').hasMatch(resource)) {
+    // Bodies are only fetched on explicit open. Save paged calendars and assets as units.
+    if (resource == 'assets' ||
+        resource == 'calendar' ||
+        RegExp(r'^(mail|calendar)/\d+$').hasMatch(resource)) {
       if (session.access.isEmpty || cacheMode == CacheMode.preview) {
         throw const CacheMiss();
       }
@@ -1054,6 +1058,49 @@ class Esi {
     final response = await _pilotResponse(session, resource, access);
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
+
+  Future<List<CalendarEvent>> calendar(Session session) async {
+    if (!session.pilotAccess.contains(PilotAccess.calendar)) {
+      throw const SignInFailure('Sign in to read calendar events.');
+    }
+    final response = await _cached(session.id, 'calendar', () async {
+      final events = <int, dynamic>{};
+      final cursors = <int>{};
+      int? after;
+      while (true) {
+        final page = await _character(session, 'calendar', {
+          if (after != null) 'from_event': after.toString(),
+        });
+        if (page.statusCode != 200) return page;
+        final rows = jsonDecode(utf8.decode(page.bodyBytes)) as List;
+        for (final row in rows) {
+          final event = CalendarEvent.fromJson(row);
+          events[event.id] = row;
+        }
+        if (rows.length < 50) {
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(events.values.toList())),
+            200,
+            headers: page.headers,
+          );
+        }
+        after = rows.last['event_id'] as int;
+        if (!cursors.add(after)) throw StateError('Calendar page repeated');
+      }
+    }, only: session.access.isEmpty);
+    if ([401, 403].contains(response.statusCode)) {
+      throw const SignInFailure('Reconnect this pilot to restore access.');
+    }
+    if (response.statusCode != 200) throw StateError('Calendar unavailable');
+    final rows = jsonDecode(utf8.decode(response.bodyBytes)) as List;
+    return [for (final row in rows) CalendarEvent.fromJson(row)]
+      ..sort((a, b) => a.start.compareTo(b.start));
+  }
+
+  Future<CalendarDetail> calendarDetail(Session session, int id) async =>
+      CalendarDetail.fromJson(
+        await _pilotData(session, 'calendar/$id', PilotAccess.calendar),
+      );
 
   Future<SocialReport> contacts(Session session) async {
     final entries = <int, SocialEntry>{};

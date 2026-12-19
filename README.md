@@ -1,10 +1,10 @@
-﻿# EVE Capsuleer
+# EVE Capsuleer
 
 This standalone Flutter app opens in demo mode until you add a character. The Android sign-in flow uses the system browser, OAuth 2.0 with PKCE, and CCP's ESI skills endpoint. No dedicated server is needed.
 
 ## Adding a character
 
-Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 22 supported permissions in one sign-in. Capsuleer only reads EVE data. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
+Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 23 supported permissions in one sign-in. Capsuleer only reads EVE data. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
 
 Previously saved characters keep their existing access. Use the prompts on individual screens to add missing permissions, or sign in through **Manage Characters** with the same character to request all permissions together.
 
@@ -12,7 +12,7 @@ Previously saved characters keep their existing access. Use the prompts on indiv
 
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
-On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings or Social. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social or Calendar. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
 New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** or **Location & ship** on Home and approve access for that same pilot. Home shows the dock name when available, otherwise the solar system. Home and Character details show the ship’s custom name and hull type.
 
@@ -105,6 +105,14 @@ Open **More → Fittings** or tap **Fittings** on the character page.
 
 Local fits use secure storage on the device, separately for each character. They remain available if you remove and later reconnect that character. Use the trash icon and confirm to remove a local copy. The app never writes to the character’s fittings in EVE.
 
+## Calendar
+
+Open **More → Calendar** or tap **Calendar** on a character page. New sign-ins include `esi-calendar.read_calendar_events.v1`. For a saved pilot, select the same character in EVE to add read-only access.
+
+**Month** marks dates with upcoming invitations. Tap a day to filter the list, then tap it again to see the whole month. **Today** returns to the current month. **Agenda** lists upcoming events across all months. Both views follow the local or EVE time preference. Tap an event to load its organizer, duration, end time and description. Capsuleer shows your response without sending an RSVP.
+
+**Remind me** starts off for each pilot. Choose 15 minutes, 30 minutes, 1 hour or 1 day before upcoming events. Declined invitations are skipped. Android stores event IDs and start times for reminders and shows the pilot and start time in notifications. If an event is already within the reminder window, the reminder can appear immediately. Android may delay delivery. Pull down to refresh after invitations change.
+
 ## Social
 
 Open **More → Social** or tap **Social** on a character page. Existing pilots can add both read-only permissions by selecting the same character in EVE. New sign-ins include them automatically.
@@ -193,14 +201,14 @@ The app saves the pilot name, skill titles and schedule in Android app storage f
 
 **More → Settings → Cache management** shows downloaded data size and the most recent save in each category across all pilots. Use the refresh icon to update these totals. **Clear cache** removes saved copies and cached images. It preserves sign-ins, plans, imported fittings, preferences, widget schedules and alerts. Data already open may remain visible until you leave the screen. Open the relevant screen online to populate the cache again.
 
-Home can display data from a previous launch while it renews sign-ins. If a connection fails, a banner identifies offline or older data. Refresh Home after reconnecting. Offline access depends on what each pilot previously downloaded and a saved permissions record valid for up to 30 days. Android may reclaim cache space. Mail bodies, role-restricted corporation reports and sign-in credentials are excluded from this database.
+Home can display data from a previous launch while it renews sign-ins. If a connection fails, a banner identifies offline or older data. Refresh Home after reconnecting. Offline access depends on what each pilot previously downloaded and a saved permissions record valid for up to 30 days. Android may reclaim cache space. Mail bodies, event descriptions, role-restricted corporation reports and sign-in credentials are excluded from this database.
 
 The Android app uses SQLite in its cache directory. Private responses are separated by pilot and encrypted with an Android Keystore key. Removing a pilot removes that pilot’s private cache. The database limits saved payloads to 128 MiB total and 64 MiB per response. Images and public reference data can be shared. Asset pages replace the previous inventory together after a successful download. The most recently grouped inventory can also be reused from memory.
 
 | Data | Normal reuse interval |
 | --- | --- |
 | Character details, skills and queue | 5 minutes |
-| Wallet, mail headers, market, contracts, fittings and industry | 15 minutes |
+| Wallet, mail headers, calendar summaries, market, contracts, fittings and industry | 15 minutes |
 | Planetary Industry | 30 minutes |
 | Assets and Social | 1 hour |
 | Public structure directory | 6 hours |
@@ -210,7 +218,7 @@ These intervals apply when opening a screen. A manual refresh checks earlier whe
 
 ### Background sync
 
-Android automatically checks training queues, authorized planetary colonies and mail headers about once an hour, even when the app is closed. In **More → Settings → Background sync**, choose 15 minutes, 30 minutes, 1 hour or 6 hours. Turn on **Wi-Fi only** to restrict automatic checks. You can still refresh manually on mobile data. Settings shows separate counts for queue, planetary and mail updates.
+Android automatically checks training queues, authorized planetary colonies, calendars and mail headers about once an hour, even when the app is closed. In **More → Settings → Background sync**, choose 15 minutes, 30 minutes, 1 hour or 6 hours. Turn on **Wi-Fi only** to restrict automatic checks. You can still refresh manually on mobile data. Settings shows separate counts for queue, planetary, calendar and mail updates.
 
 A successful check updates that pilot’s alert schedule and the active pilot’s widget. If a check fails, the last known schedule stays in place. An empty queue returned by EVE clears that schedule. The background worker uses existing sign-ins and skips large downloads such as assets. Removing the last pilot cancels the job.
 
@@ -241,6 +249,7 @@ This project already includes the public EVE Capsuleer Client ID in lib/eve_sso.
    esi-industry.read_character_mining.v1
    esi-planets.manage_planets.v1
    esi-mail.read_mail.v1
+   esi-calendar.read_calendar_events.v1
    esi-fittings.read_fittings.v1
    esi-characters.read_contacts.v1
    esi-characters.read_standings.v1

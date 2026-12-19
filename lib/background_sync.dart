@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'calendar_data.dart';
 import 'characters.dart';
 import 'eve_cache.dart';
 import 'eve_sso.dart';
@@ -21,12 +22,14 @@ Future<Map<String, Object>> queueBatch(
 }) async {
   final planets = <Pilot, PlanetaryReport?>{};
   final mail = <Pilot, MailPage?>{};
+  final calendars = <Pilot, List<CalendarEvent>?>{};
   final rows = await withCacheMode(
     CacheMode.sync,
     () => roster.refreshQueues(
       headless: headless,
       planetUpdates: planets,
       mailUpdates: mail,
+      calendarUpdates: calendars,
     ),
   );
   if (rows == null) return {'busy': true};
@@ -38,6 +41,16 @@ Future<Map<String, Object>> queueBatch(
     'total': roster.pilots.length,
     'queues': [for (final row in rows.entries) queueUpdate(row.key, row.value)],
     'mailTotal': mail.length,
+    'calendarTotal': calendars.length,
+    'calendars': [
+      for (final row in calendars.entries)
+        if (row.value case final events?)
+          {
+            'id': row.key.id.toString(),
+            'name': row.key.name,
+            'schedule': calendarSchedule(events),
+          },
+    ],
     'mail': [
       for (final row in mail.entries)
         if (row.value case final page?) page.alertData(row.key.id),
@@ -166,7 +179,9 @@ class _SyncSettingsState extends State<SyncSettings>
     if (data['scheduled'] != true) {
       return 'Could not schedule sync. Try saving the interval again.';
     }
-    if (data['running'] == true) return 'Updating queues, colonies and mail…';
+    if (data['running'] == true) {
+      return 'Updating queues, colonies, calendars and mail…';
+    }
     final at = data['lastAttempt'] as int;
     if (at == 0) return 'Waiting for the first background sync.';
     final time = TimeMode.of(context)
@@ -178,13 +193,19 @@ class _SyncSettingsState extends State<SyncSettings>
     final planetUpdated = data['planetUpdated'] as int? ?? 0;
     final mailTotal = data['mailTotal'] as int? ?? 0;
     final mailUpdated = data['mailUpdated'] as int? ?? 0;
+    final calendarTotal = data['calendarTotal'] as int? ?? 0;
+    final calendarUpdated = data['calendarUpdated'] as int? ?? 0;
     return [
       'Last run · $time',
       'Training queues · $updated of $count updated.',
       if (mailTotal > 0) 'EVE Mail · $mailUpdated of $mailTotal checked.',
+      if (calendarTotal > 0)
+        'Calendar · $calendarUpdated of $calendarTotal checked.',
       if (planetTotal > 0)
         'Planetary Industry · $planetUpdated of $planetTotal fully updated.',
-      if (updated < total || planetUpdated < planetTotal)
+      if (updated < total ||
+          planetUpdated < planetTotal ||
+          calendarUpdated < calendarTotal)
         'Previous schedules kept for unavailable data.',
     ].join('\n');
   }
@@ -199,7 +220,7 @@ class _SyncSettingsState extends State<SyncSettings>
         Text('Background sync', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         const Text(
-          'Refresh training queues, authorized planetary colonies and mail headers, including widget and alert schedules.',
+          'Refresh training queues, authorized planetary colonies, calendars and mail headers, including widget and alert schedules.',
         ),
         if (data != null) ...[
           const SizedBox(height: 16),
