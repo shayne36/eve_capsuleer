@@ -5,14 +5,18 @@ import 'package:material_ui/material_ui.dart';
 import 'eve_sso.dart';
 import 'skill_groups.dart';
 
+String formatSkillPoints(int value) =>
+    '${value.toString().replaceAllMapped(RegExp(r"\d(?=(\d{3})+$)"), (m) => "${m[0]},")} SP';
+
+int skillThreshold(int rank, int level) =>
+    level == 0 ? 0 : (250 * rank * math.pow(2, 2.5 * (level - 1))).ceil();
+
 double nextLevelProgress(Skill skill) {
   final rank = skillCatalog[skill.id]?.rank;
   if (rank == null || skill.trained >= 5 || skill.points <= 0) return 0;
   // CCP's cumulative SP formula, rounded up to whole skill points.
-  int threshold(int level) =>
-      level == 0 ? 0 : (250 * rank * math.pow(2, 2.5 * (level - 1))).ceil();
-  final start = threshold(skill.trained);
-  final end = threshold(skill.trained + 1);
+  final start = skillThreshold(rank, skill.trained);
+  final end = skillThreshold(rank, skill.trained + 1);
   return ((skill.points - start) / (end - start)).clamp(0.0, 1.0);
 }
 

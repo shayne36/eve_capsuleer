@@ -5,6 +5,8 @@ import 'characters.dart';
 import 'eve_sso.dart';
 import 'manage_characters.dart';
 import 'skills.dart';
+import 'skill_level_boxes.dart';
+import 'queue_tools.dart';
 import 'training.dart';
 
 void main() {
@@ -51,11 +53,15 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     characters =
         widget.characters ?? CharacterRoster(EveSso(client), Esi(client));
+    characters.addListener(_syncQueue);
     characters.load();
   }
 
+  void _syncQueue() => syncQueueTools(characters);
+
   @override
   void dispose() {
+    characters.removeListener(_syncQueue);
     if (widget.characters == null) characters.dispose();
     client.close();
     super.dispose();
@@ -81,7 +87,17 @@ class _MainScreenState extends State<MainScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(titles[selectedIndex])),
+      appBar: AppBar(
+        title: Text(titles[selectedIndex]),
+        actions: [
+          if (selectedIndex == 1)
+            IconButton(
+              tooltip: 'Skill plans',
+              icon: const Icon(Icons.playlist_add_check),
+              onPressed: () => openPlans(context, characters),
+            ),
+        ],
+      ),
       body: pages[selectedIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
@@ -237,11 +253,12 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <String, IconData>{
       'Manage Characters': Icons.people,
+      'Skill plans': Icons.playlist_add_check,
+      'Queue alerts & widget': Icons.notifications,
       'Industry': Icons.factory,
       'Market Orders': Icons.show_chart,
       'Contracts': Icons.description,
       'Clones and Implants': Icons.memory,
-      'Notifications': Icons.notifications,
       'Settings': Icons.settings,
     };
 
@@ -252,14 +269,20 @@ class MoreScreen extends StatelessWidget {
           title: Text(item.key),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
+            if (item.key == 'Skill plans') {
+              openPlans(context, characters);
+              return;
+            }
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => Scaffold(
                   appBar: AppBar(title: Text(item.key)),
-                  body: item.key == 'Manage Characters'
-                      ? ManageCharacters(characters)
-                      : PlaceholderScreen(title: item.key),
+                  body: switch (item.key) {
+                    'Manage Characters' => ManageCharacters(characters),
+                    'Queue alerts & widget' => QueueTools(characters),
+                    _ => PlaceholderScreen(title: item.key),
+                  },
                 ),
               ),
             );

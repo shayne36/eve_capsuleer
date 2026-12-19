@@ -16,6 +16,12 @@ Each row shows invested SP and flags any difference between trained and active l
 
 Home and Skills share one character skills response. Opening Skills resolves missing names through the public ESI universe names endpoint using only skill IDs. Names stay in memory. If lookup fails, the list shows IDs and **Retry lookup** retries without refreshing the character. The refresh icon reloads character skills.
 
+## Skill plans
+
+Open **More > Skill plans** or the checklist icon on Skills. Use the folder button to create named plans. Add a skill and pick its target level, or tap a skill below level five in the skills list. Tap a goal to edit it, use the up arrow to prioritize it, or remove it with the cross.
+
+The training order includes missing prerequisites and counts shared levels once. Remaining SP uses the last loaded character sheet, including partially trained skills. Plans are local to the pilot and device, stay available after reconnecting the same pilot, and never change the queue in EVE. Demo plans are separate.
+
 ## Training queue
 
 Each queue entry shows five boxes. Cyan shows completed levels, and an amber outline marks the target. Only the level currently training pulses. With reduced motion enabled it stays highlighted.
@@ -23,6 +29,16 @@ Each queue entry shows five boxes. Cyan shows completed levels, and an amber out
 Every sign-in requests read-only access to skills and the training queue. The app loads the active pilot's queue automatically at startup, after sign-in, when switching pilots and on refresh. Pilots saved before queue access was granted can still see their skills. Tap **Sign in** on the training card on Home or Skills and select the same pilot to approve queue access once.
 
 On Home or Skills, expand the training card to see upcoming levels and remaining queue time. The progress bar shows elapsed time in the current training interval. Countdowns use the device clock and the latest schedule returned by ESI. Refresh after changing the queue in EVE or when the schedule ends. Entries without a finish time appear as paused or unscheduled.
+
+## Android alerts and widget
+
+Open **More > Queue alerts & widget**. Each pilot can receive completion alerts or a reminder 15 minutes, one hour, six hours or one day before the last scheduled level finishes. Alerts start off. Use **Send test notification** to check Android permission without changing either setting.
+
+Use **Add widget** or the launcher's Widgets menu. Long-press the placed widget and drag the handles to resize it horizontally or vertically. Text scales down to fit the available space. The skill and countdown take priority, with the pilot, progress bar and last sync time shown when space allows. Exact sizes depend on your launcher.
+
+The widget follows the active pilot. The countdown shows days followed by hours, minutes and seconds. For example, `2d 1:03:45` means two days, one hour, three minutes and 45 seconds. Android ticks the clock locally. The progress bar refreshes when the widget updates. Tapping the widget opens EVE Capsuleer.
+
+The app saves the pilot name, skill titles and schedule in Android app storage for these features. Only the app handles EVE credentials. Each pilot's schedule updates when their queue loads successfully. Switching pilots keeps the other pilot's scheduled alerts. Removing a sign-in clears its alerts and schedule. Refresh after changes in EVE, since the widget and reminders do not poll ESI in the background. Android may delay alarms, especially in battery-saving modes.
 
 ## CCP registration reference
 

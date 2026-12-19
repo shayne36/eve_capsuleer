@@ -4,6 +4,7 @@ import 'characters.dart';
 import 'eve_sso.dart';
 import 'skill_groups.dart';
 import 'skill_level_boxes.dart';
+import 'skill_plans.dart';
 import 'training.dart';
 
 const _sample = (
@@ -51,8 +52,30 @@ class PilotSkills {
   }
 }
 
-String formatSkillPoints(int value) =>
-    '${value.toString().replaceAllMapped(RegExp(r"\d(?=(\d{3})+$)"), (m) => "${m[0]},")} SP';
+void openPlans(BuildContext context, CharacterRoster roster, [int? skill]) {
+  final pilot = roster.active;
+  final sheet = pilot == null ? _sample : roster.sheet;
+  if (!roster.ready || roster.busy || sheet == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Load skills before opening plans.')),
+    );
+    return;
+  }
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Skill plans')),
+        body: SkillPlans(
+          pilot: pilot?.id ?? 0,
+          name: pilot?.name ?? 'Demo Capsuleer',
+          skills: sheet.skills,
+          initialSkill: skill,
+        ),
+      ),
+    ),
+  );
+}
 
 class SkillsScreen extends StatefulWidget {
   const SkillsScreen(this.roster, {super.key});
@@ -288,6 +311,9 @@ class _SkillsScreenState extends State<SkillsScreen> {
                           right: 16,
                         ),
                         title: Text(label(s)),
+                        onTap: s.trained < 5 && skillCatalog.containsKey(s.id)
+                            ? () => openPlans(context, roster, s.id)
+                            : null,
                         subtitle: Text(details(s)),
                         trailing: SkillLevelBoxes(
                           s.trained,

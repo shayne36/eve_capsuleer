@@ -1,5 +1,72 @@
 package com.example.eve_capsuleer
 
+import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    private var pending: Pair<MethodCall, MethodChannel.Result>? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eve_capsuleer/queue")
+            .setMethodCallHandler { call, result ->
+                val queue = QueueState(this)
+                val id = call.argument<String>("id").orEmpty()
+                when (call.method) {
+                    "roster" -> {
+                        queue.roster(call.argument<List<String>>("ids").orEmpty(), call.argument<String>("active"))
+                        result.success(null)
+                    }
+                    "sync" -> {
+                        queue.sync(id, call.argument<String>("name")!!, call.argument<String>("queue")!!)
+                        result.success(null)
+                    }
+                    "settings" -> result.success(queue.settings(id))
+                    "configure", "test" -> {
+                        val enable = call.method == "test" || call.argument<Boolean>("completion") == true || call.argument<Int>("minutes") != 0
+                        if (enable && Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                            if (pending != null) return@setMethodCallHandler result.error("busy", null, null)
+                            pending = call to result
+                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 451)
+                        } else configure(call, result)
+                    }
+                    "pin" -> {
+                        val widgets = AppWidgetManager.getInstance(this)
+                        val requested = Build.VERSION.SDK_INT >= 26 && widgets.isRequestPinAppWidgetSupported &&
+                            widgets.requestPinAppWidget(ComponentName(this, QueueWidget::class.java), null, null)
+                        result.success(mapOf("message" to if (requested) "Confirm placement on your home screen."
+                            else "Long-press your Android home screen and choose Widgets, then EVE Capsuleer."))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun configure(call: MethodCall, result: MethodChannel.Result) {
+        val queue = QueueState(this)
+        val id = call.argument<String>("id")!!
+        if (call.method == "test") {
+            result.success(mapOf("message" to queue.testAlert(id)))
+            return
+        }
+        queue.configure(id, call.argument<Int>("minutes")!!, call.argument<Boolean>("completion")!!)
+        result.success(queue.settings(id))
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code != 451) return
+        val (call, result) = pending ?: return
+        pending = null
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) configure(call, result)
+        else result.success(mapOf("message" to "Allow notifications in Android settings to receive alerts."))
+    }
+}

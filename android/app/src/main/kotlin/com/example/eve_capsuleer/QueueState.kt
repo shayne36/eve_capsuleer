@@ -1,0 +1,281 @@
+package com.example.eve_capsuleer
+
+import android.app.*
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.*
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.util.SizeF
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
+import org.json.JSONArray
+import java.text.DateFormat
+import java.util.Date
+
+class QueueAlarm : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = QueueState(context).refresh()
+}
+
+class QueueWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
+        QueueState(context).refresh()
+    override fun onDisabled(context: Context) = QueueState(context).refresh()
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager,
+        id: Int, options: Bundle) = QueueState(context).refresh()
+}
+
+// Chronometer ticks inside the launcher. Give it just the remainder of the
+// day and update the prefix when a day rolls over or hours disappear.
+internal data class WidgetClock(val base: Long, val format: String, val refreshAt: Long)
+
+internal fun widgetClock(deadline: Long, now: Long): WidgetClock {
+    val day = 86_400_000L
+    val hour = 3_600_000L
+    val left = (deadline - now).coerceAtLeast(0L)
+    val days = left / day
+    val remainder = left % day
+    val base = now + remainder
+    val format = if (remainder < hour) "${days}d 00:%s" else "${days}d %s"
+    val refreshAt = when {
+        remainder >= hour -> base - hour + 1
+        days > 0 -> base + 1
+        else -> deadline
+    }
+    return WidgetClock(base, format, refreshAt)
+}
+
+// Only schedule data lives here. The widget and alarms never receive EVE credentials.
+class QueueState(private val context: Context) {
+    private val prefs = context.getSharedPreferences("training", Context.MODE_PRIVATE)
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private val widgets = AppWidgetManager.getInstance(context)
+    private val component = ComponentName(context, QueueWidget::class.java)
+    private val channel = "training"
+    private val ids get() = prefs.getStringSet("pilots", emptySet()).orEmpty()
+    private val launch = PendingIntent.getActivity(context, 0,
+        Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+
+    fun roster(current: List<String>, active: String?) {
+        val edit = prefs.edit()
+        for (id in ids - current.toSet()) {
+            for (field in listOf("name","queue","minutes","completion","since","synced")) edit.remove("$id.$field")
+            manager.cancel(id, 1)
+            manager.cancel(id, 2)
+            manager.cancel(id, 3)
+        }
+        edit.putStringSet("pilots", current.toSet()).putString("active",active).apply()
+        refresh()
+    }
+
+    fun sync(id: String, name: String, queue: String) {
+        if (id !in ids) return
+        refresh()
+        val now = System.currentTimeMillis()
+        prefs.edit().putString("$id.name",name).putString("$id.queue",queue)
+            .putLong("$id.synced",now).putLong("$id.since",now).apply()
+        refresh()
+    }
+
+    fun configure(id: String, minutes: Int, each: Boolean) {
+        if (id !in ids) return
+        prefs.edit().putInt("$id.minutes",minutes).putBoolean("$id.completion",each)
+            .putLong("$id.since",System.currentTimeMillis()).apply()
+        refresh()
+    }
+
+    fun settings(id: String): Map<String, Any?> {
+        val minutes = prefs.getInt("$id.minutes",0)
+        val each = prefs.getBoolean("$id.completion",false)
+        val blocked = !manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 26 &&
+            manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE)
+        return mapOf("minutes" to minutes, "completion" to each, "message" to when {
+            blocked && (minutes > 0 || each) -> "Notifications are disabled in Android settings."
+            !prefs.contains("$id.synced") -> "Waiting for a successful queue refresh."
+            else -> null
+        })
+    }
+
+    fun testAlert(id: String): String {
+        if (!manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 26 &&
+            manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE)) {
+            return "Allow training notifications in Android settings."
+        }
+        notify(id, 3, "EVE Capsuleer · Test notification", "Training alerts can appear here. Your queue and alert settings are unchanged.")
+        return "Test notification sent."
+    }
+
+    @Suppress("DEPRECATION")
+    private fun notify(id: String, key: Int, title: String, body: String) {
+        if (!manager.areNotificationsEnabled()) return
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(NotificationChannel(channel, "Training queue", NotificationManager.IMPORTANCE_DEFAULT))
+            Notification.Builder(context,channel)
+        } else Notification.Builder(context)
+        val item = builder.setContentTitle(title).setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setSmallIcon(R.drawable.ic_training).setContentIntent(launch)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build()
+        try { manager.notify(id,key,item) } catch (_: SecurityException) { /* Permission revoked. */ }
+    }
+
+    // One inexact alarm covers the next transition across all saved pilots.
+    fun refresh() {
+        val now = System.currentTimeMillis()
+        val active = prefs.getString("active",null)
+        val pinned = widgets.getAppWidgetIds(component).isNotEmpty()
+        var next = Long.MAX_VALUE
+        if (pinned && active == null) render("EVE Capsuleer","Sign in to view training",0,"Open the app to get started")
+        val edit = prefs.edit()
+        for (id in ids) {
+            val name = prefs.getString("$id.name",null) ?: "EVE Capsuleer"
+            val rows = JSONArray(prefs.getString("$id.queue","[]"))
+            val since = prefs.getLong("$id.since", now)
+            val each = prefs.getBoolean("$id.completion",false)
+            val lead = prefs.getInt("$id.minutes",0) * 60000L
+            var first = -1
+            var last = 0L
+            val finished = mutableListOf<String>()
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONObject(i)
+                last = row.optLong("end",0)
+                if (first < 0 && (last == 0L || last > now)) first = i
+                if (each && last > now) next = minOf(next,last)
+                if (each && last > since && last <= now) finished.add(row.getString("title"))
+            }
+            if (finished.isNotEmpty()) notify(id,1,"$name · Training complete",finished.joinToString(", "))
+            val warning = last - lead
+            if (lead > 0 && last > now) {
+                if (warning > now) next = minOf(next,warning)
+                else if (warning > since) notify(id,2,"$name · Queue ending soon",
+                    "Last scheduled level finishes at ${DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(last))}.")
+            }
+            edit.putLong("$id.since", now)
+            if (!pinned || active != id) continue
+            val synced = prefs.getLong("$id.synced",0)
+            val stamp = if (synced == 0L) "Open to refresh" else
+                "Synced ${DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(synced))}"
+            if (first < 0) {
+                val text = when {
+                    synced == 0L -> "Loading training queue"
+                    rows.length() == 0 -> "Queue empty"
+                    else -> "Training complete"
+                }
+                render(name,text,0,stamp)
+            } else {
+                val row = rows.getJSONObject(first)
+                val start = row.optLong("start",0)
+                val end = row.optLong("end",0)
+                val deadline = if (end > 0 && start > now) start else end
+                if (deadline > now) next = minOf(next, widgetClock(deadline, now).refreshAt)
+                val status = when {
+                    end == 0L -> "Paused"
+                    start > now -> "Starts in"
+                    else -> "${rows.length()-first} queued"
+                }
+                val pct = if (start in 1..now && end > now) ((now-start)*100/(end-start)).toInt() else -1
+                render("$name · $status",row.getString("title"),deadline,stamp,pct)
+            }
+        }
+        edit.apply()
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val pending = PendingIntent.getBroadcast(context,0,Intent(context,QueueAlarm::class.java),PendingIntent.FLAG_IMMUTABLE)
+        if (next == Long.MAX_VALUE) alarms.cancel(pending)
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,pending)
+    }
+
+    private fun render(name: String, skill: String, deadline: Long, status: String, progress: Int = -1) {
+        val now = System.currentTimeMillis()
+        val clock = widgetClock(deadline, now)
+        val base = SystemClock.elapsedRealtime() + (clock.base - now)
+        val metrics = context.resources.displayMetrics
+        fun layout(width: Float, height: Float): RemoteViews {
+            val view = RemoteViews(context.packageName, R.layout.queue_widget)
+            val compact = height < 105
+            val expanded = height >= 165 && width >= 220
+            val inset = if (compact || width < 160) 7 else 14
+            val side = (inset * metrics.density).toInt()
+            view.setViewPadding(R.id.queue_panel, side, 0, side, 0)
+            val contentWidth = ((width - inset * 2 - 3) * metrics.density).toInt().coerceAtLeast(1)
+            var space = ((height - 8) * metrics.density).toInt()
+
+            // Measure the actual labels in pixels before sending them to the launcher.
+            fun fit(id: Int, text: String, face: Typeface, maxSp: Int, minDp: Int,
+                    lines: Int = 1, budget: Int = space): Int {
+                val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face }
+                val minPx = (minDp * metrics.density).toInt()
+                val maxPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
+                    maxSp.toFloat(), metrics).toInt().coerceAtLeast(minPx)
+                val step = metrics.density.toInt().coerceAtLeast(1)
+                var px = maxPx
+                while (true) {
+                    paint.textSize = px.toFloat()
+                    val measured = StaticLayout.Builder.obtain(text, 0, text.length, paint, contentWidth)
+                        .setIncludePad(id != R.id.remaining).build()
+                    val fits = measured.lineCount <= lines && measured.height <= budget
+                    // Avoid wrapping a short suffix when a small reduction fits one line.
+                    val preferSingle = !compact && px > maxPx * 0.80f
+                    if (px == minPx || (fits && (measured.lineCount == 1 || !preferSingle))) {
+                        view.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, px.toFloat())
+                        return if (fits) measured.height else Int.MAX_VALUE
+                    }
+                    px = (px - step).coerceAtLeast(minPx)
+                }
+            }
+
+            if (deadline > now) {
+                // Reserve room for two hour digits even when the current hour is shorter.
+                val sample = clock.format.substringBefore('d') + "d 23:59:59"
+                val timer = fit(R.id.remaining, sample, Typeface.MONOSPACE,
+                    if (compact) 18 else if (expanded) 30 else 23, 10, budget = space / 2)
+                space -= timer.coerceAtMost(space / 2)
+            }
+            val title = skill.replace("Level ", "Level\u00a0")
+            val lines = if (height < 60) 1 else 2
+            view.setTextViewText(R.id.skill, title)
+            view.setInt(R.id.skill, "setMaxLines", lines)
+            space -= fit(R.id.skill, title, Typeface.DEFAULT_BOLD,
+                if (compact) 12 else if (expanded) 18 else 16, 10, lines)
+            val pilotHeight = fit(R.id.pilot, name, Typeface.DEFAULT, if (compact) 11 else 13, 10)
+            view.setTextViewText(R.id.pilot, name)
+            view.setViewVisibility(R.id.pilot, if (pilotHeight <= space) View.VISIBLE else View.GONE)
+            if (pilotHeight <= space) space -= pilotHeight
+            val barHeight = (14 * metrics.density).toInt()
+            val showProgress = progress >= 0 && barHeight <= space
+            if (showProgress) space -= barHeight
+            view.setViewVisibility(R.id.progress, if (showProgress) View.VISIBLE else View.GONE)
+            view.setProgressBar(R.id.progress,100,progress.coerceAtLeast(0),false)
+            val statusHeight = fit(R.id.status, status, Typeface.DEFAULT, 12, 10)
+            view.setTextViewText(R.id.status, status)
+            view.setViewVisibility(R.id.status, if (statusHeight <= space) View.VISIBLE else View.GONE)
+            view.setViewVisibility(R.id.remaining, if (deadline > now) View.VISIBLE else View.GONE)
+            view.setChronometerCountDown(R.id.remaining,true)
+            view.setChronometer(R.id.remaining,base,clock.format,deadline > now)
+            view.setOnClickPendingIntent(R.id.queue_panel,launch)
+            return view
+        }
+        for (id in widgets.getAppWidgetIds(component)) {
+            val options = widgets.getAppWidgetOptions(id)
+            @Suppress("DEPRECATION")
+            val sizes = if (Build.VERSION.SDK_INT >= 31)
+                options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            else null
+            val view = if (Build.VERSION.SDK_INT >= 31 && !sizes.isNullOrEmpty() && sizes.size <= 16) {
+                RemoteViews(sizes.associateWith { layout(it.width, it.height) })
+            } else {
+                val w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180).toFloat()
+                val h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 132).toFloat()
+                val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w.toInt()).toFloat()
+                val short = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h.toInt()).toFloat()
+                RemoteViews(layout(wide,short),layout(w,h))
+            }
+            widgets.updateAppWidget(id,view)
+        }
+    }
+}
