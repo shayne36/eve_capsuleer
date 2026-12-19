@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'contract.dart';
 import 'eve_sso.dart';
+import 'fitting_data.dart';
 import 'industry_data.dart';
 import 'mail_data.dart';
 import 'planetary_data.dart';
@@ -208,6 +209,36 @@ class CharacterRoster extends ChangeNotifier {
 
   final planetReports = <int, PlanetaryReport>{};
 
+  Future<void> connectFittings(Pilot pilot) =>
+      _signIn(expected: pilot, pilotAccess: {PilotAccess.fittings});
+
+  Future<({List<ShipFit> fits, Map<int, String> names})> fittings(
+    Pilot pilot,
+  ) async {
+    void check() {
+      if (_disposed ||
+          active?.id != pilot.id ||
+          !canRead(pilot, PilotAccess.fittings)) {
+        throw const SignInFailure('Sign in to read this pilot’s fittings.');
+      }
+    }
+
+    check();
+    final fits = await esi.fittings(await _validSession(pilot));
+    check();
+    final names = await esi.availableNames(
+      fits.expand((fit) => fit.types).toSet(),
+    );
+    check();
+    fits.sort((a, b) {
+      final hull = (names[a.hull] ?? '').compareTo(names[b.hull] ?? '');
+      return hull != 0
+          ? hull
+          : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return (fits: fits, names: names);
+  }
+
   final mailRevision = <int, int>{};
   Future<void> connectMail(Pilot pilot) =>
       _signIn(expected: pilot, pilotAccess: {PilotAccess.mail});
@@ -239,7 +270,7 @@ class CharacterRoster extends ChangeNotifier {
   }
 
   Future<Map<int, String>> mailNames(Iterable<MailHeader> rows) =>
-      esi.mailContacts({for (final header in rows) ?header.sender});
+      esi.availableNames({for (final header in rows) ?header.sender});
 
   Future<({MailMessage message, Map<int, String> names})> mailMessage(
     Pilot pilot,
@@ -248,7 +279,7 @@ class CharacterRoster extends ChangeNotifier {
     _checkMail(pilot);
     final session = await _validSession(pilot);
     final message = await esi.mailMessage(session, header);
-    final names = await esi.mailContacts({
+    final names = await esi.availableNames({
       ?header.sender,
       for (final contact in message.recipients)
         if (contact.kind != 'mailing_list') contact.id,

@@ -107,15 +107,15 @@ void main() {
         }),
       );
       await api.skillNames([1, 77]);
-      expect(await api.mailContacts({1, 2, 99, 3}), {
+      expect(await api.availableNames({1, 2, 99, 3}), {
         1: 'Pilot 1',
         2: 'Pilot 2',
         3: 'Pilot 3',
       });
       final before = requests;
-      expect(await api.mailContacts({1, 99}), {1: 'Pilot 1'});
+      expect(await api.availableNames({1, 99}), {1: 'Pilot 1'});
       expect(requests, before);
-      expect(await api.mailContacts({1, 100, 101}), {1: 'Pilot 1'});
+      expect(await api.availableNames({1, 100, 101}), {1: 'Pilot 1'});
       expect(requests, before + 1);
     },
   );

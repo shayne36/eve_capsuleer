@@ -200,6 +200,7 @@ class MoreScreen extends StatelessWidget {
       'Skill plans': Icons.playlist_add_check,
       'Queue alerts & widget': Icons.notifications,
       PilotTool.mail.title: PilotTool.mail.icon,
+      PilotTool.fittings.title: PilotTool.fittings.icon,
       PilotTool.industry.title: PilotTool.industry.icon,
       PilotTool.planetary.title: PilotTool.planetary.icon,
       PilotTool.market.title: PilotTool.market.icon,
@@ -217,6 +218,7 @@ class MoreScreen extends StatelessWidget {
           onTap: () {
             for (final tool in [
               PilotTool.mail,
+              PilotTool.fittings,
               PilotTool.industry,
               PilotTool.planetary,
               PilotTool.market,

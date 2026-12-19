@@ -3,6 +3,7 @@ package com.example.eve_capsuleer
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
@@ -22,6 +23,20 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         syncChannel = QueueSyncJob.attach(applicationContext, flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eve_capsuleer/fittings")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "share") return@setMethodCallHandler result.notImplemented()
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, call.arguments as String)
+                }
+                try {
+                    startActivity(Intent.createChooser(send, "Share fitting"))
+                    result.success(null)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    result.error("unavailable", "No sharing apps available.", null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eve_capsuleer/time")
             .setMethodCallHandler { call, result ->
                 val queue = QueueState(this)

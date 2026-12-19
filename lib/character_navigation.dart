@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'assets.dart';
 import 'characters.dart';
 import 'contracts.dart';
+import 'fittings.dart';
 import 'industry.dart';
 import 'mail.dart';
 import 'market_orders.dart';
@@ -27,7 +28,8 @@ enum PilotTool {
   contracts('Contracts', Icons.description_outlined),
   industry('Industry', Icons.factory_outlined),
   planetary('Planetary', Icons.public, title: 'Planetary Industry'),
-  mail('Mail', Icons.mail_outline, title: 'EVE Mail');
+  mail('Mail', Icons.mail_outline, title: 'EVE Mail'),
+  fittings('Fittings', Icons.build_outlined);
 
   const PilotTool(this.label, this.icon, {String? title})
     : title = title ?? label;
@@ -80,6 +82,11 @@ enum PilotTool {
                 return switch (this) {
                   assets => AssetsScreen(roster),
                   mail => MailScreen(roster, pilot, key: ValueKey(pilot.id)),
+                  fittings => FittingsScreen(
+                    roster,
+                    pilot,
+                    key: ValueKey(pilot.id),
+                  ),
                   planetary => PlanetaryScreen(
                     roster,
                     pilot,

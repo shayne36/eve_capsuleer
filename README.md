@@ -4,7 +4,7 @@ This standalone Flutter app opens in demo mode until you add a character. The An
 
 ## Adding a character
 
-Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 19 supported permissions in one sign-in. Capsuleer only reads EVE data. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
+Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 20 supported permissions in one sign-in. Capsuleer only reads EVE data. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
 
 Previously saved characters keep their existing access. Use the prompts on individual screens to add missing permissions, or sign in through **Manage Characters** with the same character to request all permissions together.
 
@@ -12,7 +12,7 @@ Previously saved characters keep their existing access. Use the prompts on indiv
 
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
-On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary or Mail. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail or Fittings. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
 New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** or **Location & ship** on Home and approve access for that same pilot. Home shows the dock name when available, otherwise the solar system. Home and Character details show the ship’s custom name and hull type.
 
@@ -94,6 +94,16 @@ The folder menu shows **All mail** and the labels EVE returns for that pilot, wi
 Tap a subject to load the message body and recipients. Capsuleer displays EVE’s read status without changing it. Web links show their destination for confirmation before opening externally. In-game links appear as text. The viewer skips remote images.
 
 The bell toggles new mail alerts for this pilot. Alerts start off. Enabling them skips the existing backlog. Each scheduled check looks for new unread incoming messages among the latest 50 headers. If more than 50 messages arrive between checks, the alert count can be low. Android stores the latest mail ID and shows the pilot name and message count. Message bodies, subjects and senders stay out of notifications.
+
+## Fittings
+
+Open **More → Fittings** or tap **Fittings** on the character page.
+
+- **EVE** lists the pilot’s saved fittings by ship and fitting name. Existing pilots can add `esi-fittings.read_fittings.v1` by selecting the same pilot in EVE. Search by ship, fitting or item name. Pull down or use Refresh to check for changes.
+- Tap a fitting to see its hull, description, occupied slots, drones, fighters and cargo. The copy and share buttons use the [EFT clipboard format](https://developers.eveonline.com/docs/guides/fitting/). Both are disabled if a name or fitting section cannot be represented. Share opens Android’s chooser.
+- **On device → Import from clipboard** opens a text editor. Use **Paste EFT**, review one fit and tap **Save on device**. You can type or edit the text before saving. Capsuleer checks the header and keeps the original module lines, including charges and offline flags. It does not simulate the fit or verify module compatibility.
+
+Local fits use secure storage on the device, separately for each character. They remain available if you remove and later reconnect that character. Use the trash icon and confirm to remove a local copy. The app never writes to the character’s fittings in EVE.
 
 ## Personal wallet
 
@@ -202,6 +212,7 @@ This project already includes the public EVE Capsuleer Client ID in lib/eve_sso.
    esi-industry.read_character_mining.v1
    esi-planets.manage_planets.v1
    esi-mail.read_mail.v1
+   esi-fittings.read_fittings.v1
    esi-corporations.read_corporation_membership.v1
    esi-wallet.read_corporation_wallets.v1
    esi-corporations.read_divisions.v1

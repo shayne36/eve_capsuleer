@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:jose/jose.dart';
 
 import 'contract.dart';
+import 'fitting_data.dart';
 import 'industry_data.dart';
 import 'mail_data.dart';
 import 'planetary_data.dart';
@@ -15,7 +16,7 @@ import 'isk.dart';
 
 const callback = 'eveauth-capsuleer://sso/callback';
 const newPilotNotice =
-    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail and corporation reports. Your corporation roles determine which reports you can view.';
+    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail, fittings and corporation reports. Your corporation roles determine which reports you can view.';
 const skillsScope = 'esi-skills.read_skills.v1';
 const queueScope = 'esi-skills.read_skillqueue.v1';
 
@@ -28,7 +29,8 @@ enum PilotAccess {
   jobs('Industry jobs', 'esi-industry.read_character_jobs.v1'),
   mining('Mining ledger', 'esi-industry.read_character_mining.v1'),
   planets('Planetary Industry', 'esi-planets.manage_planets.v1'),
-  mail('EVE Mail', 'esi-mail.read_mail.v1');
+  mail('EVE Mail', 'esi-mail.read_mail.v1'),
+  fittings('Fittings', 'esi-fittings.read_fittings.v1');
 
   static const sheet = {fatigue, clones, implants};
   static const industry = {jobs, mining};
@@ -934,11 +936,17 @@ class Esi {
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
-  final _missingContacts = <int>{};
+  Future<List<ShipFit>> fittings(Session session) async {
+    final rows =
+        await _pilotData(session, 'fittings', PilotAccess.fittings) as List;
+    return [for (final row in rows) ShipFit.fromJson(row)];
+  }
 
-  Future<Map<int, String>> mailContacts(Set<int> ids) async {
-    // A single unavailable sender can cause a 404 for an entire name batch.
-    // Split only those batches and bound the work for a page of old mail.
+  final _missingNames = <int>{};
+
+  Future<Map<int, String>> availableNames(Set<int> ids) async {
+    // A single unavailable ID can cause a 404 for an entire name batch.
+    // Split only those batches and bound the work for old mail or fittings.
     var budget = 15;
     final found = <int, String>{};
     Future<void> resolve(List<int> batch) async {
@@ -950,7 +958,7 @@ class Esi {
         }
       } on _UnknownName {
         if (batch.length == 1) {
-          _missingContacts.add(batch.single);
+          _missingNames.add(batch.single);
           return;
         }
         final middle = batch.length ~/ 2;
@@ -964,7 +972,7 @@ class Esi {
 
     await resolve([
       for (final id in ids)
-        if (id > 0 && !_names.containsKey(id) && !_missingContacts.contains(id))
+        if (id > 0 && !_names.containsKey(id) && !_missingNames.contains(id))
           id,
     ]);
     return {for (final id in ids) id: ?(found[id] ?? _names[id])};
