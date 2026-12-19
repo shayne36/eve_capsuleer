@@ -1,17 +1,50 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io' show zlib;
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:material_ui/material_ui.dart';
 
+import 'asset_categories.dart';
 import 'characters.dart';
 import 'eve_sso.dart';
+import 'isk.dart';
+
+final _categoryIndex = zlib.decode(base64Decode(assetCategoryIndex));
+
+String assetCategory(int type) => type >= 0 && type < _categoryIndex.length
+    ? assetCategoryNames[_categoryIndex[type]]
+    : assetCategoryNames.first;
+
+IconData _categoryIcon(String name) => switch (name) {
+  'Ship' || 'Fighter' => Icons.rocket_launch_outlined,
+  'Module' || 'Structure Module' || 'Subsystem' => Icons.settings_outlined,
+  'Apparel' => Icons.checkroom,
+  'Blueprint' => Icons.description_outlined,
+  'Charge' => Icons.bolt,
+  'Drone' => Icons.hub_outlined,
+  'Implant' || 'Decryptors' => Icons.memory,
+  'Material' || 'Asteroid' || 'Mining' => Icons.diamond_outlined,
+  'Skill' || 'Expert Systems' => Icons.school_outlined,
+  'SKINs' || 'Personalization' => Icons.palette_outlined,
+  'Structure' || 'Station' || 'Starbase' => Icons.business_outlined,
+  'Planetary Commodities' ||
+  'Planetary Resources' ||
+  'Celestial' => Icons.public,
+  'Commodity' || 'Deployable' => Icons.inventory_2_outlined,
+  'Uncategorized' => Icons.help_outline,
+  _ => Icons.category_outlined,
+};
 
 typedef InventoryLine = ({
+  String category,
+  int location,
   String name,
   String path,
   int quantity,
   String search,
 });
+typedef InventoryCategory = ({String name, List<InventoryLine> lines});
 typedef InventoryGroup = ({
   int id,
   String place,
@@ -75,6 +108,8 @@ List<InventoryGroup> groupAssets(List<Asset> items, Map<int, String> names) {
           ].join(' › ');
     final name = label(item);
     group.lines.add((
+      category: assetCategory(item.type),
+      location: id,
       name: name,
       path: path,
       search: searches[(item.type, path)] ??= '$name $path'.toLowerCase(),
@@ -90,9 +125,15 @@ List<InventoryGroup> groupAssets(List<Asset> items, Map<int, String> names) {
 Future<List<InventoryGroup>> searchInventory(
   List<InventoryGroup> groups,
   String query,
-  bool Function() cancelled,
-) async {
+  bool Function() cancelled, {
+  bool byCategory = false,
+}) async {
   if (query.isEmpty) return groups;
+  final categories = byCategory
+      ? assetCategoryNames
+            .where((name) => name.toLowerCase().contains(query))
+            .toSet()
+      : const <String>{};
   final matches = <InventoryGroup>[];
   var scanned = 0;
   for (final group in groups) {
@@ -103,7 +144,9 @@ Future<List<InventoryGroup>> searchInventory(
     }
     final lines = <InventoryLine>[];
     for (final line in group.lines) {
-      if (line.search.contains(query)) lines.add(line);
+      if (line.search.contains(query) || categories.contains(line.category)) {
+        lines.add(line);
+      }
       if (++scanned % 2000 == 0) {
         await Future<void>.delayed(Duration.zero);
         if (cancelled()) return const [];
@@ -196,6 +239,10 @@ class _Inventory extends StatefulWidget {
 class _InventoryState extends State<_Inventory> {
   List<InventoryGroup> groups = [];
   List<InventoryGroup> matches = [];
+  bool byCategory = false;
+  final openCategories = <String>{};
+  List<InventoryCategory> categories = [];
+  Map<int, String> places = {};
   final rows = <Object>[];
   int count = 0;
   int searchVersion = 0;
@@ -214,6 +261,16 @@ class _InventoryState extends State<_Inventory> {
   void rebuildRows() {
     rows.clear();
     count = 0;
+    if (byCategory) {
+      for (final category in categories) {
+        count += category.lines.length;
+        rows.add(category);
+        if (query.isNotEmpty || openCategories.contains(category.name)) {
+          rows.addAll(category.lines);
+        }
+      }
+      return;
+    }
     for (final group in matches) {
       count += group.lines.length;
       rows.add(group);
@@ -226,15 +283,61 @@ class _InventoryState extends State<_Inventory> {
   Future<void> filter(String value) async {
     final version = ++searchVersion;
     bool cancelled() => !mounted || version != searchVersion;
-    final result = await searchInventory(groups, value, cancelled);
+    final result = await searchInventory(
+      groups,
+      value,
+      cancelled,
+      byCategory: byCategory,
+    );
     if (cancelled()) return;
+    final grouped = <String, Map<String, List<InventoryLine>>>{};
+    if (byCategory) {
+      var scanned = 0;
+      for (final group in result) {
+        for (final line in group.lines) {
+          final items = grouped[line.category] ??= {};
+          (items[line.name] ??= []).add(line);
+          if (++scanned % 2000 == 0) {
+            await Future<void>.delayed(Duration.zero);
+            if (cancelled()) return;
+          }
+        }
+      }
+    }
+    // Sort distinct names once. Equal items keep the existing location order.
+    final sections = <InventoryCategory>[];
+    for (final category in grouped.keys.toList()..sort()) {
+      final items = grouped[category]!;
+      sections.add((
+        name: category,
+        lines: [
+          for (final item in items.keys.toList()..sort()) ...items[item]!,
+        ],
+      ));
+    }
     if (value != query && scroll.hasClients) scroll.jumpTo(0);
     setState(() {
       query = value;
       matches = result;
+      categories = sections;
+      places = byCategory
+          ? {for (final group in matches) group.id: group.place}
+          : {};
       searching = false;
       rebuildRows();
     });
+  }
+
+  void switchView(bool showCategories) {
+    if (showCategories == byCategory) return;
+    debounce?.cancel();
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() {
+      byCategory = showCategories;
+      searching = true;
+      rows.clear();
+    });
+    filter(requestedQuery);
   }
 
   void search(String input) {
@@ -389,7 +492,10 @@ class _InventoryState extends State<_Inventory> {
         },
       );
       if (!mounted) return;
-      setState(() => progress = 'Looking up names for ${items.length} stacks…');
+      setState(
+        () => progress =
+            'Looking up names for ${formatQuantity(items.length)} stacks…',
+      );
       // Only public type and station/system IDs belong in the names request.
       final types = items.map((a) => a.type).toSet();
       final places = items
@@ -407,7 +513,9 @@ class _InventoryState extends State<_Inventory> {
         }
         if (!mounted) return;
       }
-      setState(() => progress = 'Organizing ${items.length} stacks…');
+      setState(
+        () => progress = 'Organizing ${formatQuantity(items.length)} stacks…',
+      );
       final updated = await prepareInventory(items, names);
       if (!mounted) return;
       if (updated.any((g) => g.structure)) {
@@ -428,6 +536,8 @@ class _InventoryState extends State<_Inventory> {
       searchVersion++;
       searching = false;
       matches = [];
+      categories = [];
+      places = {};
       rows.clear();
       groups = [];
       error = e.message;
@@ -455,8 +565,27 @@ class _InventoryState extends State<_Inventory> {
                   Expanded(
                     child: Text(
                       widget.pilot.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
+                  ),
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      padding: WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 7),
+                      ),
+                      textStyle: WidgetStatePropertyAll(
+                        TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Locations')),
+                      ButtonSegment(value: true, label: Text('Categories')),
+                    ],
+                    selected: {byCategory},
+                    onSelectionChanged: (values) => switchView(values.single),
                   ),
                   IconButton(
                     tooltip: 'Refresh assets',
@@ -465,13 +594,16 @@ class _InventoryState extends State<_Inventory> {
                   ),
                 ],
               ),
+              const SizedBox(height: 4),
               TextField(
                 onChanged: search,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   isDense: true,
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search items or locations',
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: byCategory
+                      ? 'Search categories, items or locations'
+                      : 'Search items or locations',
                 ),
               ),
             ],
@@ -532,9 +664,10 @@ class _InventoryState extends State<_Inventory> {
                           ),
                         if (rows.isNotEmpty)
                           Text(
-                            '$count ${count == 1 ? "stack" : "stacks"} · $locations ${locations == 1 ? "location" : "locations"}',
+                            '${formatQuantity(count)} ${count == 1 ? "stack" : "stacks"} · ${formatQuantity(locations)} ${locations == 1 ? "location" : "locations"}'
+                            '${byCategory ? ' · ${categories.length} ${categories.length == 1 ? "category" : "categories"}' : ''}',
                           )
-                        else if (!loading && error == null)
+                        else if (!loading && !searching && error == null)
                           Text(
                             query.isEmpty
                                 ? 'No assets found'
@@ -545,6 +678,33 @@ class _InventoryState extends State<_Inventory> {
                   );
                 }
                 final row = rows[index - 1];
+                if (row is InventoryCategory) {
+                  final open = openCategories.contains(row.name);
+                  return ListTile(
+                    tileColor: const Color(0xff18263a),
+                    leading: Icon(
+                      _categoryIcon(row.name),
+                      color: const Color(0xff83e7f3),
+                    ),
+                    title: Text(row.name),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(formatQuantity(row.lines.length)),
+                        if (query.isEmpty)
+                          Icon(open ? Icons.expand_less : Icons.expand_more),
+                      ],
+                    ),
+                    onTap: query.isNotEmpty
+                        ? null
+                        : () => setState(() {
+                            if (!openCategories.remove(row.name)) {
+                              openCategories.add(row.name);
+                            }
+                            rebuildRows();
+                          }),
+                  );
+                }
                 if (row is InventoryGroup) {
                   final open = query.isNotEmpty || expanded.contains(row.id);
                   return ListTile(
@@ -561,7 +721,7 @@ class _InventoryState extends State<_Inventory> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('${row.lines.length}'),
+                        Text(formatQuantity(row.lines.length)),
                         if (query.isEmpty)
                           Icon(open ? Icons.expand_less : Icons.expand_more),
                       ],
@@ -575,14 +735,15 @@ class _InventoryState extends State<_Inventory> {
                   );
                 }
                 final line = row as InventoryLine;
-                final quantity = line.quantity.toString().replaceAllMapped(
-                  RegExp(r'\d(?=(\d{3})+$)'),
-                  (m) => '${m[0]},',
-                );
+                final quantity = formatQuantity(line.quantity);
                 return ListTile(
                   dense: true,
                   title: Text(line.name),
-                  subtitle: Text(line.path),
+                  subtitle: Text(
+                    byCategory
+                        ? '${places[line.location]}${systemFallbacks.contains(line.location) ? " · Last known system" : ""}\n${line.path}'
+                        : line.path,
+                  ),
                   trailing: Text(
                     '× $quantity',
                     style: TextStyle(

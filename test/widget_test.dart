@@ -44,6 +44,7 @@ class _WalletEsi extends FakeEsi {
             ? 'Bounty'
             : 'Earlier payment',
         amount: 500,
+        balance: feed == WalletFeed.journal ? 1200 : null,
         detail: '',
       ),
     ],

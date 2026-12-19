@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'characters.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
+import 'wallet_history.dart';
 
 class WalletScreen extends StatelessWidget {
   const WalletScreen(this.roster, {super.key});
@@ -73,9 +74,13 @@ class _History extends StatefulWidget {
   State<_History> createState() => _HistoryState();
 }
 
+enum _View { journal, transactions, history }
+
 class _HistoryState extends State<_History> {
-  WalletFeed feed = WalletFeed.journal;
+  _View view = _View.journal;
   final entries = <int, WalletEntry>{};
+  List<WalletDay> days = [];
+  int historyPage = 0;
   int? next;
   num? balance;
   bool loading = true;
@@ -94,6 +99,7 @@ class _HistoryState extends State<_History> {
   Future<void> load({bool older = false, bool refreshBalance = true}) async {
     setState(() {
       loading = true;
+      historyPage = 0;
       error = null;
       reconnect = false;
       if (refreshBalance) balanceLoading = true;
@@ -134,29 +140,64 @@ class _HistoryState extends State<_History> {
   }
 
   Future<void> fetchPage(Session session, bool older) async {
-    final page = await widget.roster.esi.walletPage(
-      session,
-      feed,
-      cursor: older ? next : null,
-    );
-    if (!mounted) return;
+    final history = view == _View.history;
+    final feed = view == _View.transactions
+        ? WalletFeed.transactions
+        : WalletFeed.journal;
+    final pending = <int, WalletEntry>{};
+    var cursor = older ? next : null;
+    do {
+      if (history) setState(() => historyPage = cursor ?? 1);
+      final page = await widget.roster.esi.walletPage(
+        session,
+        feed,
+        cursor: cursor,
+      );
+      if (!mounted || widget.roster.active?.id != widget.pilot.id) return;
+      for (final row in page.entries) {
+        pending[row.id] = row;
+      }
+      cursor = page.next;
+    } while (history && cursor != null);
     if (!older) entries.clear();
-    for (final row in page.entries) {
-      entries[row.id] = row;
+    entries.addAll(pending);
+    next = cursor;
+    if (history) days = walletDays(entries.values);
+  }
+
+  void switchView(_View choice) {
+    if (view == choice) return;
+    final reuseJournal =
+        view != _View.transactions &&
+        choice != _View.transactions &&
+        error == null;
+    view = choice;
+    if (reuseJournal) {
+      if (choice == _View.history && next != null) {
+        load(older: true, refreshBalance: false);
+      } else {
+        setState(() {
+          if (choice == _View.history) days = walletDays(entries.values);
+        });
+      }
+      return;
     }
-    next = page.next;
+    entries.clear();
+    next = null;
+    load(refreshBalance: false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final rows = entries.values.toList();
+    final history = view == _View.history;
+    final rows = history ? const <WalletEntry>[] : entries.values.toList();
     final disabled = loading || widget.roster.busy;
     return RefreshIndicator(
       onRefresh: () async {
         if (!disabled) await load();
       },
       child: ListView.builder(
-        key: ValueKey(feed),
+        key: ValueKey(view),
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: rows.length + 2,
         itemBuilder: (context, i) {
@@ -192,41 +233,52 @@ class _HistoryState extends State<_History> {
                         ?.copyWith(color: const Color(0xff98dfc3)),
                   ),
                   const SizedBox(height: 16),
-                  SegmentedButton<WalletFeed>(
+                  SegmentedButton<_View>(
                     showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      padding: WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 3),
+                      ),
+                      textStyle: WidgetStatePropertyAll(
+                        TextStyle(fontSize: 13),
+                      ),
+                    ),
                     segments: const [
                       ButtonSegment(
-                        value: WalletFeed.journal,
+                        value: _View.journal,
                         label: Text('Journal'),
                       ),
                       ButtonSegment(
-                        value: WalletFeed.transactions,
+                        value: _View.transactions,
                         label: Text('Transactions'),
                       ),
+                      ButtonSegment(
+                        value: _View.history,
+                        label: Text('History'),
+                      ),
                     ],
-                    selected: {feed},
+                    selected: {view},
                     onSelectionChanged: disabled
                         ? null
-                        : (choice) {
-                            if (feed == choice.single) return;
-                            feed = choice.single;
-                            entries.clear();
-                            next = null;
-                            load(refreshBalance: false);
-                          },
+                        : (choice) => switchView(choice.single),
                   ),
                 ],
               ),
             );
           }
           if (i > rows.length) {
+            if (history && !loading && error == null) {
+              return WalletHistory(days);
+            }
             return Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  if (loading)
-                    const CircularProgressIndicator()
-                  else if (error != null) ...[
+                  if (loading) ...[
+                    const CircularProgressIndicator(),
+                    if (history && historyPage > 0)
+                      Text('Reading journal page $historyPage'),
+                  ] else if (error != null) ...[
                     Text(
                       widget.roster.error ?? error!,
                       textAlign: TextAlign.center,
@@ -249,7 +301,7 @@ class _HistoryState extends State<_History> {
                     ),
                   ] else if (rows.isEmpty)
                     Text(
-                      feed == WalletFeed.journal
+                      view == _View.journal
                           ? 'No journal entries'
                           : 'No market transactions',
                     )

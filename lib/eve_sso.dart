@@ -478,6 +478,7 @@ typedef WalletEntry = ({
   DateTime date,
   String title,
   num? amount,
+  num? balance,
   String detail,
 });
 typedef WalletPage = ({List<WalletEntry> entries, int? next});
@@ -663,6 +664,7 @@ class Esi {
           date: date,
           title: type[0].toUpperCase() + type.substring(1),
           amount: r['amount'] as num?,
+          balance: r['balance'] as num?,
           detail: [
             r['description'],
             r['reason'],
@@ -679,6 +681,7 @@ class Esi {
         date: date,
         title: '${buy ? "Bought" : "Sold"} $item',
         amount: (buy ? -unit : unit) * quantity,
+        balance: null,
         detail: '$quantity × ${formatIsk(unit)}',
       );
     }).toList()..sort((a, b) => b.date.compareTo(a.date));

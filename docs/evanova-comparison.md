@@ -18,8 +18,8 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 
 | Section | Observed in Evanova | Capsuleer coverage |
 | --- | --- | --- |
-| Assets | Locations and Categories | Searchable locations, containers and last known systems. Category view is missing |
-| Wallet | Journal, Transactions and a History control | Journal and transactions are present. No history chart |
+| Assets | Locations and Categories | Search by location, container, item or category. Both views include last known systems |
+| Wallet | Journal, Transactions and a History control | Journal, transactions and an interactive 30-day balance chart with daily income and spending |
 | Mails | Shortcut visible | Missing. Message contents were not opened |
 | Fittings | Import from clipboard, export to clipboard and share commands | Missing. No clipboard or share actions were run |
 | Market | Buy and Sell | Active orders by expiry, with separate values for personal orders and orders placed for a corporation |
@@ -42,4 +42,5 @@ Evanova settings include language, EVE time, update frequency, metered network h
 3. Added Market Orders with Buy and Sell tabs. On the emulator, a live pilot with no active orders successfully authorized, refreshed and reopened both empty lists. Automated tests cover populated orders, partial fills, separate corporate totals, denied access and pilot switching.
 4. Added character contracts. On the emulator, a live pilot with no contracts opened all three tabs, changed the sort selection and refreshed. Contracts and Market Orders both reopened without another sign-in. Automated tests cover populated lists, multiple pages, filters, sorting, item details, denied access and pilot switching.
 5. Added Industry. On the emulator, an authorized pilot with no jobs or mining records opened both tabs, switched between views and refreshed. Automated tests cover populated results, job progress, history, multiple mining pages, missing names, denied access and pilot switching.
-6. Add asset categories, wallet history and the EVE time preference. Review the remaining tools individually before estimating them.
+6. Added asset categories and wallet history. Verified category browsing with a large live inventory and the empty wallet history view with a live pilot. Automated tests cover multi-page journals, daily totals and chart selection.
+7. Add an EVE time preference. Review the remaining tools individually before estimating them.

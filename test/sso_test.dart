@@ -421,6 +421,7 @@ void main() {
     expect((await esi.homeDetails(session)).balance, 1234.56);
     final journal = await esi.walletPage(session, WalletFeed.journal);
     expect(journal.entries.single.detail, 'Balance 30.00 ISK');
+    expect(journal.entries.single.balance, 30);
     expect(journal.next, 2);
     expect(
       (await esi.walletPage(

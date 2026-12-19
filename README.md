@@ -64,11 +64,15 @@ Choose a character on Home and open **Wallet**. If prompted, tap **Authorize wit
 
 **Journal** lists credits and debits with descriptions and resulting balances when supplied. **Transactions** shows market purchases and sales with quantities, unit prices and signed totals before fees. Times are UTC. Pull down to refresh or tap **Load older entries** at the bottom of a list. Wallet history stays in memory only.
 
+**History** loads the remaining journal pages for the last 30 days and groups activity by UTC day. Tap or drag across the chart to inspect the last reported balance on a given day. Each daily row lists income, spending and the last known balance. Days without entries are omitted. Missing balances have no chart point, and days with missing amounts show a message instead of incomplete totals.
+
 ## Personal assets
 
 Select a pilot on Home and open **Assets**. If prompted, tap **Authorize with EVE** for that same pilot.
 
-Expand a location to see stacks, quantities and storage paths. Search by item, location or container to expand matching groups automatically. Pull down to refresh all inventory pages. Items inside ships and containers appear under their outer location. Public name lookups use only type, station and system IDs.
+Choose **Locations** or **Categories** to browse the same inventory without reloading it. Expand a category to see items sorted by name, with the location, container path and quantity for each stack. Search by item, location or container in either view, or by category name in Categories. Items inside ships and containers retain their outer location. Pull down to refresh all inventory pages. Public name lookups use only type, station and system IDs.
+
+Categories come from a bundled index of CCP item types. New or unknown types appear under **Uncategorized**. To regenerate the index, extract `_sde.jsonl`, `categories.jsonl`, `groups.jsonl` and `types.jsonl` from [CCP's JSON Lines static data](https://developers.eveonline.com/static-data) into `build/` and run `dart tool/update_asset_categories.dart`.
 
 For numbered locations, enable `esi-universe.read_structures.v1` in [CCP My Applications](https://developers.eveonline.com/applications). In **Assets**, tap **Resolve locations** and authorize the same pilot. The app checks each unresolved location against EVE's structure endpoint. The permission lets the app request names but does not change the pilot's access to a structure. Inaccessible or missing structures keep their IDs. Structure names are kept in the current pilot's inventory view, separate from public names.
 

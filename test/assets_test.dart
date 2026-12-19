@@ -74,11 +74,16 @@ class InventoryEsi extends FakeEsi {
   InventoryEsi([this.data = items]);
   final List<Asset> data;
   final ids = <int>{};
+  int downloads = 0;
   @override
   Future<List<Asset>> assets(
     Session session, {
     bool Function(int, int)? onPage,
-  }) async => data;
+  }) async {
+    downloads++;
+    return data;
+  }
+
   @override
   Future<Map<int, String>> skillNames(Iterable<int> input) async {
     ids.addAll(input);
@@ -87,6 +92,67 @@ class InventoryEsi extends FakeEsi {
 }
 
 void main() {
+  test('category lookup uses item type and leaves gaps uncategorized', () {
+    expect(assetCategory(587), 'Ship');
+    expect(assetCategory(34), 'Material');
+    expect(assetCategory(1), 'Uncategorized');
+    expect(assetCategory(99999999), 'Uncategorized');
+  });
+
+  testWidgets(
+    'category view preserves locations, nested paths and search without downloading assets again',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final api = InventoryEsi([
+        ...items,
+        (
+          id: 104,
+          type: 34,
+          quantity: 567,
+          location: 90124,
+          kind: 'item',
+          flag: 'Hangar',
+          copy: false,
+        ),
+      ]);
+      final roster = CharacterRoster(FakeSso.saved()..assetPilots.add(1), api);
+      addTearDown(roster.dispose);
+      await roster.load();
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: AssetsScreen(roster))),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Categories'));
+      await tester.pumpAndSettle();
+      expect(find.text('Uncategorized'), findsOneWidget);
+      expect(find.text('Tritanium'), findsNothing);
+      await tester.tap(find.text('Material'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tritanium'), findsNWidgets(2));
+      expect(
+        find.textContaining('Station Alpha\nFrigate › Crate › Cargo'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Jita · Location #90124 · Last known system'),
+        findsOneWidget,
+      );
+      for (final query in ['material', 'jita', 'tritanium']) {
+        await tester.enterText(find.byType(TextField), query);
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pumpAndSettle();
+        expect(find.text('Tritanium'), findsNWidgets(query == 'jita' ? 1 : 2));
+      }
+      await tester.tap(find.text('Locations'));
+      await tester.pumpAndSettle();
+      expect(find.text('Station Alpha'), findsOneWidget);
+      expect(find.text('Tritanium'), findsNWidgets(2));
+      expect(api.downloads, 1);
+    },
+  );
   testWidgets(
     'new locations on refresh get system labels even when private lookups stop',
     (tester) async {
@@ -309,7 +375,7 @@ void main() {
         MaterialApp(home: Scaffold(body: AssetsScreen(roster))),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1500 stacks · 1 location'), findsOneWidget);
+      expect(find.text('1,500 stacks · 1 location'), findsOneWidget);
       expect(find.byType(ListTile).evaluate().length, lessThan(30));
       await tester.drag(find.byType(ListView), const Offset(0, -900));
       await tester.pumpAndSettle();
@@ -365,6 +431,13 @@ void main() {
     final found = await searchInventory(groups, 'tritanium', () => false);
     expect(found.single.lines.single.name, 'Tritanium');
     expect(found.single.id, 7000);
+    final category = await searchInventory(
+      groups,
+      'material',
+      () => false,
+      byCategory: true,
+    );
+    expect(category.single.lines.single.name, 'Tritanium');
     expect(found.single.place, groups.last.place);
     final cancelled = await searchInventory(groups, 'hangar', () => true);
     expect(cancelled, isEmpty);
@@ -404,7 +477,7 @@ void main() {
       MaterialApp(home: Scaffold(body: AssetsScreen(roster))),
     );
     await tester.pumpAndSettle();
-    expect(find.text('1500 stacks · 1500 locations'), findsOneWidget);
+    expect(find.text('1,500 stacks · 1,500 locations'), findsOneWidget);
     expect(find.byType(ListTile).evaluate().length, lessThan(30));
     expect(find.text('Station #8499'), findsNothing);
     for (final term in ['8499', 'tritanium']) {
