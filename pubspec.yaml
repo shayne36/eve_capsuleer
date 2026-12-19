@@ -41,6 +41,7 @@ dependencies:
   html: ^0.15.7
   url_launcher: ^6.3.3
   crypto: ^3.0.8
+  collection: ^1.19.1
   jose: ^0.3.8
 
 dev_dependencies:
@@ -68,6 +69,7 @@ flutter:
     - assets/eve-login.png
     - assets/character-ship.png
     - assets/item_database.bin
+    - assets/route_map.bin
 
   # To add assets to your application, add an assets section, like this:
   # assets:

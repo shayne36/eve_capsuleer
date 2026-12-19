@@ -10,6 +10,7 @@ import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'fitting_data.dart';
 import 'industry_data.dart';
+import 'jump_bridges.dart';
 import 'mail_data.dart';
 import 'planetary_data.dart';
 import 'social_data.dart';
@@ -670,6 +671,39 @@ class CharacterRoster extends ChangeNotifier {
   }
 
   bool hasHome(Pilot pilot) => _sessions[pilot.id]?.homeAccess == true;
+  Future<int> currentSystem(Pilot pilot) async {
+    if (_disposed || active?.id != pilot.id || !hasHome(pilot)) {
+      throw const SignInFailure('Pilot location unavailable.');
+    }
+    final system = await esi.currentSystem(await _validSession(pilot));
+    if (_disposed || active?.id != pilot.id) throw StateError('Pilot changed');
+    return system;
+  }
+
+  Future<void> connectWaypoints(Pilot pilot) =>
+      _signIn(expected: pilot, pilotAccess: {PilotAccess.waypoint});
+
+  Future<void> setWaypoint(
+    Pilot pilot,
+    int system, {
+    required bool replace,
+  }) async {
+    void checkPilot() {
+      if (_disposed ||
+          active?.id != pilot.id ||
+          !canRead(pilot, PilotAccess.waypoint)) {
+        throw const SignInFailure(
+          'Pilot unavailable or missing waypoint permission.',
+        );
+      }
+    }
+
+    checkPilot();
+    final session = await _validSession(pilot);
+    checkPilot();
+    await esi.setWaypoint(session, system, replace: replace);
+  }
+
   Future<void> connectWallet(Pilot pilot) =>
       _signIn(expected: pilot, wallet: true);
 
@@ -792,6 +826,7 @@ class CharacterRoster extends ChangeNotifier {
 
   Future<void> remove(int id) => _run(() async {
     final wasActive = id == active?.id;
+    await BridgeStore(id).clear();
     await _save(_entries.where((e) => e.pilot.id != id).toList());
     await esi.cache?.discard(id);
     _knownSystems.remove(id);

@@ -11,7 +11,7 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | Tap the financial and skill summary to reach Attributes, Clones and History | A separate row opens Attributes, Clones and Implants. The summary still expands skill statistics | Review History separately |
 | Read jump fatigue, activation time, last jump, five attributes, remap information and implants | The pilot sheet shows fatigue, last jump, attributes, remaps and implants | The fatigue endpoint does not supply a separate jump activation timer |
 | Tap training to reach Training and Skills | Expandable queue and a Skills shortcut, with plans, alerts and a widget | Keep the inline queue and add direct navigation to Skills |
-| Scroll horizontally across character shortcuts | Scrollable shortcuts and a drawer open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social, Calendar and Database. The drawer also links to Characters and Corporations | Add new destinations as they become available |
+| Scroll horizontally across character shortcuts | Scrollable shortcuts and a drawer open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social, Calendar, Database and Routes. The drawer also links to Characters and Corporations | Add new destinations as they become available |
 | Open character settings and background controls | Per-pilot choice of ship illustration, current hull or plain background | Keep the built-in illustration available offline |
 
 ## Character shortcuts
@@ -29,6 +29,7 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | Social | Contacts, Standings and Agents | Searchable personal contacts with label and status filters, color-coded NPC standings, and expandable details for agents in the pilot’s standings |
 | Calendar | Calendar with a list control | Month and agenda views with read-only event details and optional reminders for each pilot |
 | Database | Database listed in the drawer | Search ships and items, browse categories and groups, inspect attributes and bonuses, and compare pilot skills with item requirements |
+| Routes | Routes listed in the drawer | Offline stargate routing, per-pilot jump bridge lists, security preferences, optional stops and confirmed in-game waypoint changes |
 
 ## App navigation and preferences
 
@@ -54,6 +55,9 @@ Evanova settings include language, EVE time, update frequency, metered network h
 14. Verified Social on the emulator with a live pilot. Contacts and NPC standings showed names and ratings, sorting worked in both directions, and an expanded agent showed level, corporation and location. Automated tests cover labels, paging, failed refresh, retry, partial access and switching pilots.
 15. Verified Calendar on the emulator with a live pilot. Month marked upcoming event dates and Agenda showed invitations across months after refresh. Reminders stayed off. Automated tests use sample invitations to cover pagination, cached summaries, date selection, event details, pilot access and reminder timing.
 16. Verified Database on the emulator with a Rifter search, ship rendering, bonuses, fitting stats and a live pilot’s skill levels. Tests cover browsing without a pilot, searching by name or ID, opening a type from Assets, switching pilots and adding a missing skill to a local plan.
+17. Verified Routes on the emulator with a live pilot’s reported system. After waypoint authorization, the confirmation dialog offered **Add waypoint** and **Set destination**. Cancel returned to the planned route without sending a command. Automated tests use a mock EVE client for both write actions. The bundled map matched ESI jump counts for Jita to Amarr in all three modes on build 3857798.
+
+18. Checked the jump bridge editor and import preview on the emulator. Automated tests use sample connections for direction handling, duplicate merging, pilot isolation, removal, stargate-only routing and a mock departure-structure waypoint.
 
 ## Planned for the next release
 

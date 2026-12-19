@@ -21,7 +21,7 @@ import 'isk.dart';
 
 const callback = 'eveauth-capsuleer://sso/callback';
 const newPilotNotice =
-    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail, calendar events, fittings, contacts, standings and corporation reports. Your corporation roles determine which reports you can view.';
+    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail, calendar events, fittings, contacts, standings and corporation reports. Your corporation roles determine which reports you can view. Routes can set a destination or add a waypoint in EVE only after you confirm.';
 const skillsScope = 'esi-skills.read_skills.v1';
 const queueScope = 'esi-skills.read_skillqueue.v1';
 
@@ -36,6 +36,7 @@ enum PilotAccess {
   planets('Planetary Industry', 'esi-planets.manage_planets.v1'),
   mail('EVE Mail', 'esi-mail.read_mail.v1'),
   calendar('Calendar', 'esi-calendar.read_calendar_events.v1'),
+  waypoint('Set EVE waypoints', 'esi-ui.write_waypoint.v1'),
   fittings('Fittings', 'esi-fittings.read_fittings.v1'),
   contacts('Contacts and labels', 'esi-characters.read_contacts.v1'),
   standings('NPC standings', 'esi-characters.read_standings.v1');
@@ -924,6 +925,43 @@ class Esi {
     } on _InventoryCancelled {
       return const [];
     }
+  }
+
+  Future<int> currentSystem(Session session) async {
+    if (!session.homeAccess) {
+      throw const SignInFailure('Sign in to read your location.');
+    }
+    final data = await _pilotData(session, 'location');
+    return data['solar_system_id'] as int;
+  }
+
+  // This changes the in-game route. Never cache, replay or retry this request.
+  Future<void> setWaypoint(
+    Session session,
+    int system, {
+    required bool replace,
+  }) async {
+    if (session.access.isEmpty ||
+        !session.pilotAccess.contains(PilotAccess.waypoint)) {
+      throw const SignInFailure('Authorize waypoints for this pilot.');
+    }
+    final response = await client
+        .post(
+          Uri.https('esi.evetech.net', '/ui/autopilot/waypoint', {
+            'destination_id': '$system',
+            'add_to_beginning': 'false',
+            'clear_other_waypoints': '$replace',
+          }),
+          headers: {
+            ..._esiHeaders,
+            'Authorization': 'Bearer ${session.access}',
+          },
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const SignInFailure('Reconnect this pilot to set waypoints.');
+    }
+    if (response.statusCode != 204) throw StateError('Waypoint not confirmed');
   }
 
   Future<HomeDetails> homeDetails(Session session) async {

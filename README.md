@@ -4,7 +4,7 @@ This standalone Flutter app opens in demo mode until you add a character. The An
 
 ## Adding a character
 
-Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 23 supported permissions in one sign-in. Capsuleer only reads EVE data. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
+Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 24 supported permissions in one sign-in. This includes permission to change in-game waypoints. Capsuleer only sends waypoint changes you confirm in Routes. EVE checks the character's corporation roles when loading reports. The app saves the character after verifying the requested permissions.
 
 Previously saved characters keep their existing access. Use the prompts on individual screens to add missing permissions, or sign in through **Manage Characters** with the same character to request all permissions together.
 
@@ -12,7 +12,7 @@ Previously saved characters keep their existing access. Use the prompts on indiv
 
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
-On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social, Calendar or Database. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social, Calendar, Database or Routes. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
 New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** or **Location & ship** on Home and approve access for that same pilot. Home shows the dock name when available, otherwise the solar system. Home and Character details show the ship’s custom name and hull type.
 
@@ -104,6 +104,39 @@ Open **More → Fittings** or tap **Fittings** on the character page.
 - **On device → Import from clipboard** opens a text editor. Use **Paste EFT**, review one fit and tap **Save on device**. You can type or edit the text before saving. Capsuleer checks the header and keeps the original module lines, including charges and offline flags. It does not simulate the fit or verify module compatibility.
 
 Local fits use secure storage on the device, separately for each character. They remain available if you remove and later reconnect that character. Use the trash icon and confirm to remove a local copy. The app never writes to the character’s fittings in EVE.
+
+## Routes
+
+Open **More → Routes** or tap **Routes** on a character page. Select a start system and destination by name or system ID. For a pilot with location access, the planner starts from the last reported system. Tap **Use location** to check again. Manual planning works offline without signing in.
+
+**Shortest** minimizes jumps. **Safer** favors high-security systems. **Less secure** favors low-security systems. The planner uses [CCP’s route calculation guide](https://developers.eveonline.com/docs/guides/route-calculation/) with the default security penalty of 50. The security breakdown counts systems entered, excluding the start. Check every leg before traveling. The planner combines static stargates with the enabled jump bridges you supply. It excludes temporary connections, wormholes and your personal avoidance settings.
+
+Tap **Add stop** to plan via another system. Tap the arrows beside the start to reverse the entire trip. These edits stay on the planning screen.
+
+**Send to EVE** selects the destination. Tapping a system in the results selects that system instead. Saved pilots can authorize `esi-ui.write_waypoint.v1` here. After authorization, tap again and choose an action.
+
+- **Add waypoint** appends the selected system to the pilot’s current route.
+- **Set destination** clears existing waypoints and sets the selected system as the new destination.
+
+Each confirmation sends one target. EVE calculates the path using its own settings. If EVE does not confirm the change, check the in-game route before trying again.
+
+To update the map, extract `_sde.jsonl`, `mapRegions.jsonl`, `mapSolarSystems.jsonl` and `mapStargates.jsonl` from [CCP’s static data export](https://developers.eveonline.com/static-data) into `build/catalog-sde`. Run `dart tool/update_route_map.dart build/catalog-sde` and rebuild the app.
+
+### Jump bridges
+
+Open **Routes → Jump bridges** for the current pilot. Select **Add bridge**, choose the entry and exit systems, and turn off **Both directions** if you can travel only one way. Tap **Add to list**, then **Save**. The list is stored locally in secure storage for that pilot. Removing the pilot deletes their list. Guest planning uses a separate local list.
+
+To import an alliance list, tap **Paste list**, paste one connection per line, and select **Preview**. Use system names or IDs. The following formats use placeholders.
+
+| Format | Result |
+| --- | --- |
+| `From <-> To` or `From,To` | Both directions |
+| `From -> To` or `From → To` | One direction |
+| `StructureID From → To` | One direction with the departure structure as a waypoint target |
+
+Supply a second line with the opposite direction and the other structure ID if available. A zero ID means the structure is unknown. Fix any flagged lines, then select **Merge bridges** and **Save**. Duplicate pairs merge without re-enabling disabled connections. Use the switch next to a pair to disable that bridge, or the switch on Routes to compare with a stargate-only route.
+
+Each crossing counts as one jump. Tap its highlighted row to send the entry structure or, if its ID is unknown, the entry system. Confirm each target separately and cross the bridge manually. Sending the final destination alone does not send bridge waypoints. The app does not discover or verify links, access rights, fuel or operating status. Confirm availability in EVE before traveling.
 
 ## Item and ship database
 
@@ -265,6 +298,7 @@ This project already includes the public EVE Capsuleer Client ID in lib/eve_sso.
    esi-planets.manage_planets.v1
    esi-mail.read_mail.v1
    esi-calendar.read_calendar_events.v1
+   esi-ui.write_waypoint.v1
    esi-fittings.read_fittings.v1
    esi-characters.read_contacts.v1
    esi-characters.read_standings.v1
@@ -296,7 +330,7 @@ If the emulator number changes, use `& "$HOME\development\flutter\bin\flutter.ba
 Live testing on the emulator confirmed sign-in, reopening the app with a saved character, switching characters and viewing skill points. Automatic renewal after token expiry still needs a separate check.
 
 - Open **More > Manage Characters**. Tap the EVE login button. Check that the browser is on login.eveonline.com before entering credentials. Cancel once and confirm the existing roster stays intact.
-- Try again, pick a character and review the full read-only permission list. After approval, return to **Home** and compare the character name, total SP and training queue with EVE. Verify that Wallet, Assets, Pilot sheet, Market, Contracts and Industry open without separate approvals.
+- Try again, pick a character and review the full permission list, including waypoint access. After approval, return to **Home** and compare the character name, total SP and training queue with EVE. Verify that Wallet, Assets, Pilot sheet, Market, Contracts and Industry open without separate approvals.
 - Add another character. Use CCP's account switch or sign out in the browser if you need a different account. Each approval covers one character. Tap either name to switch. Signing in again with the same character should update its entry.
 - Close and reopen the installed app and check that the selected character and SP return. Try the refresh icon. Remove a character and confirm the other remains. Removing the last one should restore the demo.
 - Removal forgets a sign-in on this device. To revoke CCP access too, use **Authorized Applications** on the EVE developer site.

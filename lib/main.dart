@@ -11,6 +11,7 @@ import 'manage_characters.dart';
 import 'skills.dart';
 import 'dashboard.dart';
 import 'item_database.dart';
+import 'routes.dart';
 import 'wallet.dart';
 import 'assets.dart';
 import 'queue_tools.dart';
@@ -211,6 +212,7 @@ class MoreScreen extends StatelessWidget {
       PilotTool.social.title: PilotTool.social.icon,
       PilotTool.calendar.title: PilotTool.calendar.icon,
       PilotTool.database.title: PilotTool.database.icon,
+      PilotTool.routes.title: PilotTool.routes.icon,
       PilotTool.industry.title: PilotTool.industry.icon,
       PilotTool.planetary.title: PilotTool.planetary.icon,
       PilotTool.market.title: PilotTool.market.icon,
@@ -227,6 +229,10 @@ class MoreScreen extends StatelessWidget {
           title: Text(item.key),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
+            if (item.key == PilotTool.routes.title) {
+              openRoutes(context, characters);
+              return;
+            }
             if (item.key == PilotTool.database.title) {
               openDatabase(context, characters);
               return;

@@ -8,6 +8,7 @@ import 'contracts.dart';
 import 'fittings.dart';
 import 'industry.dart';
 import 'item_database.dart';
+import 'routes.dart';
 import 'mail.dart';
 import 'market_orders.dart';
 import 'planetary.dart';
@@ -36,7 +37,8 @@ enum PilotTool {
   fittings('Fittings', Icons.build_outlined),
   social('Social', Icons.groups_outlined),
   calendar('Calendar', Icons.calendar_month_outlined),
-  database('Database', Icons.storage_outlined);
+  database('Database', Icons.storage_outlined),
+  routes('Routes', Icons.route_outlined);
 
   const PilotTool(this.label, this.icon, {String? title})
     : title = title ?? label;
@@ -45,6 +47,10 @@ enum PilotTool {
 
   void open(BuildContext context, CharacterRoster roster, Pilot pilot) {
     if (roster.busy || roster.active?.id != pilot.id) return;
+    if (this == routes) {
+      openRoutes(context, roster);
+      return;
+    }
     if (this == database) {
       openDatabase(context, roster);
       return;
@@ -150,7 +156,8 @@ enum PilotTool {
                   ),
                   alerts => QueueTools(roster),
                   plans ||
-                  database => throw StateError('Tool uses its own route'),
+                  database ||
+                  routes => throw StateError('Tool uses its own route'),
                 };
               },
             ),

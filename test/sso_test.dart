@@ -117,6 +117,7 @@ void main() {
         'esi-planets.manage_planets.v1',
         'esi-mail.read_mail.v1',
         'esi-calendar.read_calendar_events.v1',
+        'esi-ui.write_waypoint.v1',
         'esi-fittings.read_fittings.v1',
         'esi-characters.read_contacts.v1',
         'esi-characters.read_standings.v1',
