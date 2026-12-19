@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'assets.dart';
 import 'characters.dart';
 import 'contracts.dart';
+import 'industry.dart';
 import 'market_orders.dart';
 import 'queue_tools.dart';
 import 'pilot_sheet.dart';
@@ -21,7 +22,8 @@ enum PilotTool {
   plans('Plans', Icons.playlist_add_check, title: 'Skill plans'),
   alerts('Alerts', Icons.notifications_none, title: 'Queue alerts & widget'),
   market('Market', Icons.show_chart, title: 'Market Orders'),
-  contracts('Contracts', Icons.description_outlined);
+  contracts('Contracts', Icons.description_outlined),
+  industry('Industry', Icons.factory_outlined);
 
   const PilotTool(this.label, this.icon, {String? title})
     : title = title ?? label;
@@ -73,6 +75,11 @@ enum PilotTool {
                 }
                 return switch (this) {
                   assets => AssetsScreen(roster),
+                  industry => IndustryScreen(
+                    roster,
+                    pilot,
+                    key: ValueKey(pilot.id),
+                  ),
                   contracts => ContractsScreen(
                     roster,
                     pilot,

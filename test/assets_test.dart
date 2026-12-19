@@ -214,7 +214,7 @@ void main() {
     tester,
   ) async {
     FlutterSecureStorage.setMockInitialValues({});
-    final sso = FakeSso()..assetPilots.add(1);
+    final sso = FakeSso.saved([1, 2])..assetPilots.addAll([1, 2]);
     final roster = CharacterRoster(
       sso,
       InventoryEsi([
@@ -232,7 +232,6 @@ void main() {
     );
     addTearDown(roster.dispose);
     await roster.load();
-    await roster.add();
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -252,9 +251,7 @@ void main() {
     expect(find.text('Test citadel'), findsOneWidget);
     expect(find.text('Jita · Location #90124'), findsOneWidget);
     expect(find.textContaining('Last known system'), findsOneWidget);
-    sso.next = 2;
-    sso.assetPilots.add(2);
-    await roster.add();
+    await roster.select(2);
     await tester.pumpAndSettle();
     expect(find.text('Test citadel'), findsNothing);
     expect(find.text('Location #90123'), findsOneWidget);
@@ -439,13 +436,11 @@ void main() {
     tester,
   ) async {
     FlutterSecureStorage.setMockInitialValues({});
-    final sso = FakeSso();
+    final sso = FakeSso.saved([1, 2]);
     final esi = InventoryEsi();
     final roster = CharacterRoster(sso, esi);
     addTearDown(roster.dispose);
     await tester.pumpWidget(MaterialApp(home: MainScreen(characters: roster)));
-    await tester.pumpAndSettle();
-    await roster.add();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Assets'));
     await tester.pumpAndSettle();
@@ -461,8 +456,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tritanium'), findsOneWidget);
     expect(find.text('Location #90123'), findsNothing);
-    sso.next = 2;
-    await roster.add();
+    await roster.select(2);
     await tester.pumpAndSettle();
     expect(find.text('Tritanium'), findsNothing);
     expect(find.text('Authorize with EVE'), findsOneWidget);

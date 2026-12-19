@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'contract.dart';
 import 'eve_sso.dart';
+import 'industry_data.dart';
 
 typedef Pilot = ({int id, String name});
 typedef Implant = ({int type, String name});
@@ -145,6 +146,7 @@ class CharacterRoster extends ChangeNotifier {
       hasAssets(pilot) ||
       canRead(pilot, PilotAccess.clones) ||
       canRead(pilot, PilotAccess.orders) ||
+      canRead(pilot, PilotAccess.jobs) ||
       canRead(pilot, PilotAccess.contracts);
 
   Future<String?> structureName(Pilot pilot, int id) async {
@@ -194,6 +196,42 @@ class CharacterRoster extends ChangeNotifier {
 
   Future<void> connectPilotSheet(Pilot pilot, Set<PilotAccess> access) =>
       _signIn(expected: pilot, pilotAccess: access);
+
+  Future<void> connectIndustry(Pilot pilot) =>
+      _signIn(expected: pilot, pilotAccess: PilotAccess.industry);
+
+  Future<Session> _industrySession(Pilot pilot, PilotAccess access) async {
+    if (active?.id != pilot.id || !canRead(pilot, access)) {
+      throw const SignInFailure(
+        'Sign in to view this pilot’s industry records.',
+      );
+    }
+    return _validSession(pilot);
+  }
+
+  Future<({List<IndustryJob> rows, Map<int, String> names})> industryJobs(
+    Pilot pilot,
+  ) async {
+    final rows = await esi.industryJobs(
+      await _industrySession(pilot, PilotAccess.jobs),
+    );
+    final names = await _labels({
+      for (final row in rows) ...[row.blueprint, ?row.product],
+    });
+    return (rows: rows, names: names);
+  }
+
+  Future<({List<MiningEntry> rows, Map<int, String> names})> miningLedger(
+    Pilot pilot,
+  ) async {
+    final rows = await esi.miningLedger(
+      await _industrySession(pilot, PilotAccess.mining),
+    );
+    final names = await _labels({
+      for (final row in rows) ...[row.type, row.system],
+    });
+    return (rows: rows, names: names);
+  }
 
   Future<void> connectContracts(Pilot pilot) =>
       _signIn(expected: pilot, pilotAccess: {PilotAccess.contracts});
@@ -427,13 +465,20 @@ class CharacterRoster extends ChangeNotifier {
   }) => _run(() async {
     if (!ready || !configured) return;
     final previous = _sessions[expected?.id];
+    // Adding a character requests everything in one consent screen. Reconnecting
+    // a saved pilot keeps their grants plus any newly requested feature.
+    final adding = expected == null;
     final session = await sso.login(
-      homeDetails: homeDetails || previous?.homeAccess == true,
+      homeDetails: adding || homeDetails || previous?.homeAccess == true,
       wallet: wallet || previous?.walletAccess == true,
-      assets: assets || previous?.assetsAccess == true,
-      structures: structures || previous?.structuresAccess == true,
-      pilotAccess: {...?previous?.pilotAccess, ...pilotAccess},
-      reports: {...?previous?.reports, ?report},
+      assets: adding || assets || previous?.assetsAccess == true,
+      structures: adding || structures || previous?.structuresAccess == true,
+      pilotAccess: adding
+          ? PilotAccess.values.toSet()
+          : {...?previous?.pilotAccess, ...pilotAccess},
+      reports: adding
+          ? CorpReport.values.toSet()
+          : {...?previous?.reports, ?report},
     );
     if (expected != null && session.id != expected.id) {
       throw SignInFailure(

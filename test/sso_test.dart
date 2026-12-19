@@ -1,11 +1,15 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:eve_capsuleer/characters.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:jose/jose.dart';
+
+import 'characters_test.dart' show FakeEsi;
 
 void main() {
   final key = JsonWebKey.generate('RS256', keyBitLength: 2048);
@@ -88,6 +92,56 @@ void main() {
         return '$callback?code=one&state=${p['state']}';
       },
     );
+  });
+  test('adding each character requests every scope once and rejects incomplete consent', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final roster = CharacterRoster(sso, FakeEsi());
+    addTearDown(roster.dispose);
+    await roster.load();
+    final scopes = [
+      skillsScope,
+      queueScope,
+      ...homeScopes,
+      assetsScope,
+      structuresScope,
+      for (final access in PilotAccess.values) access.scope,
+      for (final report in CorpReport.values) report.scope,
+    ];
+    expect(scopes.toSet(), hasLength(scopes.length));
+    expect(scopes, contains(walletScope));
+    expect(
+      scopes,
+      containsAll([
+        'esi-industry.read_character_jobs.v1',
+        'esi-industry.read_character_mining.v1',
+      ]),
+    );
+    requestedScopes = scopes.join(' ');
+    claims['scp'] = scopes;
+    await roster.add();
+    expect(roster.error, isNull);
+    final first = roster.active!;
+    expect(first.id, 42);
+    expect(roster.hasWallet(first), isTrue);
+    expect(roster.hasAssets(first), isTrue);
+    expect(roster.hasStructures(first), isTrue);
+    for (final access in PilotAccess.values) {
+      expect(roster.canRead(first, access), isTrue);
+    }
+    for (final report in CorpReport.values) {
+      expect(roster.authorizedFor(first, report), isTrue);
+    }
+    claims['sub'] = 'CHARACTER:EVE:43';
+    claims['scp'] = scopes
+        .where((s) => s != CorpReport.divisions.scope)
+        .toList();
+    await roster.add();
+    expect(roster.error, contains('corporation permissions'));
+    expect(roster.pilots.single, first);
+    claims['scp'] = requestedScopes;
+    await roster.add();
+    expect(roster.error, isNull);
+    expect(roster.pilots.map((p) => p.id), [43, 42]);
   });
   test('pilot permissions are optional, verified and preserved on refresh', () async {
     final basic = await sso.login();

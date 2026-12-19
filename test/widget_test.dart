@@ -56,11 +56,10 @@ void main() {
     'wallet authorization, older entries, market activity and pilot isolation',
     (tester) async {
       FlutterSecureStorage.setMockInitialValues({});
-      final sso = FakeSso();
+      final sso = FakeSso.saved([1, 2]);
       final roster = CharacterRoster(sso, _WalletEsi());
       addTearDown(roster.dispose);
       await roster.load();
-      await roster.add();
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -82,8 +81,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sold Tritanium'), findsOneWidget);
       expect(find.text('Bounty'), findsNothing);
-      sso.next = 2;
-      await roster.add();
+      await roster.select(2);
       await tester.pumpAndSettle();
       expect(find.text('Sold Tritanium'), findsNothing);
       expect(find.text('Authorize with EVE'), findsOneWidget);
@@ -93,13 +91,10 @@ void main() {
     tester,
   ) async {
     FlutterSecureStorage.setMockInitialValues({});
-    final sso = FakeSso();
+    final sso = FakeSso.saved([2, 1]);
     final roster = CharacterRoster(sso, FakeEsi());
     addTearDown(roster.dispose);
     await roster.load();
-    await roster.add();
-    sso.next = 2;
-    await roster.add();
     final corp = await roster.corporations[2];
     await tester.pumpWidget(
       MaterialApp(
@@ -244,12 +239,13 @@ void main() {
         ('Alerts', 'Queue alerts & widget'),
         ('Market', 'Market Orders'),
         ('Contracts', 'Contracts'),
+        ('Industry', 'Industry'),
       ]) {
         if (label == 'Plans') {
           await tester.drag(find.text('Training'), const Offset(-260, 0));
           await tester.pumpAndSettle();
         }
-        if (['Alerts', 'Market', 'Contracts'].contains(label)) {
+        if (['Alerts', 'Market', 'Contracts', 'Industry'].contains(label)) {
           await tester.ensureVisible(find.text(label));
           await tester.pumpAndSettle();
         }
@@ -721,6 +717,7 @@ void main() {
     await tester.tap(find.text('Manage Characters'));
     await tester.pumpAndSettle();
     expect(find.textContaining('EVE_CLIENT_ID'), findsNothing);
+    expect(find.textContaining('corporation reports'), findsOneWidget);
     expect(tester.widget<TextButton>(find.byType(TextButton)).enabled, isTrue);
   });
 

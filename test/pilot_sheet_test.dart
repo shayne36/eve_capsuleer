@@ -69,11 +69,10 @@ class SheetEsi extends FakeEsi {
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   test('upgrading and refreshing pilot access preserves existing grants and rejects wrong pilot', () async {
-    final sso = FakeSso();
+    final sso = FakeSso.saved([1, 2]);
     final roster = CharacterRoster(sso, SheetEsi());
     addTearDown(roster.dispose);
     await roster.load();
-    await roster.add();
     final pilot = roster.active!;
     await roster.connectWallet(pilot);
     await roster.connectAssets(pilot);
@@ -87,7 +86,7 @@ void main() {
     await roster.connectPilotSheet(pilot, {PilotAccess.fatigue});
     expect(roster.error, contains('Pilot 1'));
     expect(roster.canRead(pilot, PilotAccess.fatigue), isFalse);
-    await roster.add();
+    await roster.select(2);
     expect(roster.canRead(roster.active!, PilotAccess.clones), isFalse);
     await expectLater(roster.pilotSheet(pilot), throwsA(isA<SignInFailure>()));
     await roster.select(1);
@@ -97,15 +96,13 @@ void main() {
   testWidgets(
     'pilot sheet supports optional permissions, separate implant sets and restricted locations',
     (tester) async {
-      final sso = FakeSso();
+      final sso = FakeSso.saved();
       final esi = SheetEsi();
       final roster = CharacterRoster(sso, esi);
       addTearDown(roster.dispose);
       await tester.pumpWidget(
         MaterialApp(home: MainScreen(characters: roster)),
       );
-      await tester.pumpAndSettle();
-      await roster.add();
       await tester.pumpAndSettle();
       Future<void> tap(String text) async {
         final target = find.text(text).last;

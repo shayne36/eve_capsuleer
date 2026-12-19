@@ -87,7 +87,7 @@ class _MarketOrdersState extends State<MarketOrders> {
       return PilotAccessPrompt(
         roster: roster,
         icon: Icons.show_chart,
-        access: PilotAccess.orders,
+        access: const {PilotAccess.orders},
         title: 'View active orders',
         description:
             'Select ${widget.pilot.name} in EVE to see buy and sell orders, remaining quantities and expiry times.',

@@ -2,21 +2,27 @@
 
 This standalone Flutter app opens in demo mode until you add a character. The Android sign-in flow uses the system browser, OAuth 2.0 with PKCE, and CCP's ESI skills endpoint. No dedicated server is needed.
 
+## Adding a character
+
+Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 17 read-only permissions in one sign-in. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
+
+Previously saved characters keep their existing access. Use the prompts on individual screens to add missing permissions, or sign in through **Manage Characters** with the same character to request all permissions together.
+
 ## Home
 
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
-On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market or Contracts. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts or Industry. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
 Finish times and the last successful skill update use the device's local time. The background is illustrative. The pilot's actual ship and docking status appear when location and ship access is granted.
 
-To include balances, location and ship type, enable `esi-wallet.read_character_wallet.v1`, `esi-location.read_location.v1` and `esi-location.read_ship_type.v1` alongside the two skills permissions in [CCP My Applications](https://developers.eveonline.com/applications). Tap **Wallet, location & ship** on a pilot and approve access for that same pilot. These additional permissions are not required for ordinary sign-in. Home shows a station name when available, otherwise the solar system.
+New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** if prompted and approve access for that same pilot. Home shows a station name when available, otherwise the solar system.
 
 ## Pilot sheet
 
 Open a saved pilot and tap **Attributes, clones & implants**, or choose **Pilot sheet** in the character menu. The five attributes, bonus remaps and remap dates use the existing skills permission. Pull down on any tab to refresh. Dates use device time.
 
-To add private details, enable the desired permissions in [CCP My Applications](https://developers.eveonline.com/applications). Tap **Choose permissions**, select one or more sections, and authorize the same pilot with EVE. Existing permissions are included.
+On an older pilot with missing permissions, tap **Choose permissions**, select one or more sections, and authorize the same pilot with EVE. Existing permissions are included.
 
 | Section | Read-only permission | What appears |
 | --- | --- | --- |
@@ -28,7 +34,7 @@ Expand a jump clone to see its implants. Structure locations use the same option
 
 ## Market orders
 
-Open **Market** on a character or **More → Market Orders** for the active pilot. Enable `esi-markets.read_character_orders.v1` in [CCP My Applications](https://developers.eveonline.com/applications), tap **Authorize with EVE** and select that pilot. This read-only permission is independent of the pilot sheet.
+Open **Market** on a character or **More → Market Orders** for the active pilot. If prompted, tap **Authorize with EVE** and select that pilot.
 
 **Buy** and **Sell** list active orders by earliest expiry in device time. The value at the top adds up each unit price multiplied by the quantity still open. Tap an order for its issue date, order ID and any applicable range, minimum quantity and escrow. Pull down to refresh.
 
@@ -36,13 +42,21 @@ If the pilot placed orders for a corporation, use **Personal** and **Corporation
 
 ## Contracts
 
-Enable `esi-contracts.read_character_contracts.v1` in [CCP My Applications](https://developers.eveonline.com/applications). Open **Contracts** from a character or **More → Contracts** for the active pilot. Tap **Authorize with EVE** and select the same pilot. Access is read-only.
+Open **Contracts** from a character or **More → Contracts** for the active pilot. If prompted, tap **Authorize with EVE** and select the same pilot.
 
 **All** shows contracts the pilot issued, accepted or was assigned. [CCP's character contracts endpoint](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdContracts) includes the last 30 days and older contracts still in progress. **Outstanding** shows offers awaiting acceptance. **Current** shows contracts in progress.
 
 Tap the sort control to order by issue date, earliest deadline, highest reward or highest price. Deadlines use the offer expiry for outstanding contracts and the acceptance date plus the completion period for active deliveries. Dates use device time. Pull down to refresh.
 
 Expand a contract for participants, dates and amounts. For exchanges and auctions, **View items** lists what the issuer offers and requests. Courier contracts show the pickup and delivery locations when available.
+
+## Industry
+
+Open **Industry** on a character or **More → Industry** for the active pilot. If prompted, tap **Authorize with EVE** to add both jobs and mining. Select the pilot named in the header. If the browser lists pilots from a different account, choose **Switch User**. Pull down on either tab to refresh its data.
+
+**Jobs → Open** shows jobs ready for delivery first, then active and paused work. Active jobs show a countdown and progress bar. Refresh at the scheduled end to check delivery status. **History** shows the most recent finished, cancelled and reverted jobs returned by EVE. Expand a job for its facility, blueprint, installation cost and any invention details. Job times use device time.
+
+**Mining** shows the last 30 days from the pilot’s mining ledger. Choose **By day** or **By material** and expand a row for the solar systems and quantities. The totals count units. Dates follow the UTC days reported by EVE.
 
 ## Personal wallet
 
@@ -52,7 +66,7 @@ Choose a character on Home and open **Wallet**. If prompted, tap **Authorize wit
 
 ## Personal assets
 
-Enable `esi-assets.read_assets.v1` for the app in [CCP My Applications](https://developers.eveonline.com/applications). Select a pilot on Home, open **Assets** and tap **Authorize with EVE** for that same pilot. This adds read-only inventory access alongside existing permissions.
+Select a pilot on Home and open **Assets**. If prompted, tap **Authorize with EVE** for that same pilot.
 
 Expand a location to see stacks, quantities and storage paths. Search by item, location or container to expand matching groups automatically. Pull down to refresh all inventory pages. Items inside ships and containers appear under their outer location. Public name lookups use only type, station and system IDs.
 
@@ -66,7 +80,7 @@ For large inventories, Assets shows page progress and groups stacks in the backg
 
 On **Home → Corporations**, each profile shows the ticker, member count, saved pilots, CEO, alliance, founding date and tax rates when available. Public details require no extra permissions.
 
-Expand a player corporation and tap **Corporation reports**. Select a saved member and a report. Tap **Authorize with EVE** and sign in as the selected pilot. EVE Capsuleer uses [EVE SSO](https://developers.eveonline.com/docs/services/sso/) for read-only access. No legacy corporation key is needed. The app registration owner must enable each desired permission in [CCP My Applications](https://developers.eveonline.com/applications).
+Expand a player corporation and tap **Corporation reports**. Select a saved member and a report. If prompted, tap **Authorize with EVE** and sign in as the selected pilot. EVE Capsuleer uses [EVE SSO](https://developers.eveonline.com/docs/services/sso/) for read-only access. No legacy corporation key is needed.
 
 | Report | Required access | ESI permission |
 | --- | --- | --- |
@@ -120,7 +134,28 @@ This project already includes the public EVE Capsuleer Client ID in lib/eve_sso.
 
 1. Open [My Applications](https://developers.eveonline.com/applications) in a browser and sign in to EVE. Review the developer agreement if prompted.
 2. Choose the option to create a new application. Use **EVE Capsuleer** as the name and describe it as a personal Flutter companion for switching characters and viewing skill points.
-3. If asked for a connection type, choose **Authentication & API Access**. Select both `esi-skills.read_skills.v1` and `esi-skills.read_skillqueue.v1`.
+3. Choose **Authentication & API Access** and enable all of the following scopes. A missing scope can prevent new sign-ins.
+
+   ```text
+   esi-skills.read_skills.v1
+   esi-skills.read_skillqueue.v1
+   esi-wallet.read_character_wallet.v1
+   esi-location.read_location.v1
+   esi-location.read_ship_type.v1
+   esi-assets.read_assets.v1
+   esi-universe.read_structures.v1
+   esi-characters.read_fatigue.v1
+   esi-clones.read_clones.v1
+   esi-clones.read_implants.v1
+   esi-markets.read_character_orders.v1
+   esi-contracts.read_character_contracts.v1
+   esi-industry.read_character_jobs.v1
+   esi-industry.read_character_mining.v1
+   esi-corporations.read_corporation_membership.v1
+   esi-wallet.read_corporation_wallets.v1
+   esi-corporations.read_divisions.v1
+   ```
+
 4. Paste the exact callback URI below. Keep the spelling and punctuation, with no trailing slash.
 
    ```text
@@ -144,7 +179,7 @@ If the emulator number changes, use `& "$HOME\development\flutter\bin\flutter.ba
 Live testing on the emulator confirmed sign-in, reopening the app with a saved character, switching characters and viewing skill points. Automatic renewal after token expiry still needs a separate check.
 
 - Open **More > Manage Characters**. Tap the EVE login button. Check that the browser is on login.eveonline.com before entering credentials. Cancel once and confirm the existing roster stays intact.
-- Try again, pick a character and approve skills and training queue access. Expect the app to reopen. Return to **Home** and compare the character name, total SP and training queue with EVE.
+- Try again, pick a character and review the full read-only permission list. After approval, return to **Home** and compare the character name, total SP and training queue with EVE. Verify that Wallet, Assets, Pilot sheet, Market, Contracts and Industry open without separate approvals.
 - Add another character. Use CCP's account switch or sign out in the browser if you need a different account. Each approval covers one character. Tap either name to switch. Signing in again with the same character should update its entry.
 - Close and reopen the installed app and check that the selected character and SP return. Try the refresh icon. Remove a character and confirm the other remains. Removing the last one should restore the demo.
 - Removal forgets a sign-in on this device. To revoke CCP access too, use **Authorized Applications** on the EVE developer site.

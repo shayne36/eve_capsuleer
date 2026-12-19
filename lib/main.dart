@@ -201,7 +201,7 @@ class MoreScreen extends StatelessWidget {
       'Manage Characters': Icons.people,
       'Skill plans': Icons.playlist_add_check,
       'Queue alerts & widget': Icons.notifications,
-      'Industry': Icons.factory,
+      PilotTool.industry.title: PilotTool.industry.icon,
       PilotTool.market.title: PilotTool.market.icon,
       PilotTool.contracts.title: PilotTool.contracts.icon,
       PilotTool.sheet.title: PilotTool.sheet.icon,
@@ -216,6 +216,7 @@ class MoreScreen extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
             for (final tool in [
+              PilotTool.industry,
               PilotTool.market,
               PilotTool.sheet,
               PilotTool.contracts,

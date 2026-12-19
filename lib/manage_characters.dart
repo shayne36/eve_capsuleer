@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
-import 'eve_sso.dart' show callback;
+import 'eve_sso.dart' show callback, newPilotNotice;
 
 class ManageCharacters extends StatelessWidget {
   const ManageCharacters(this.characters, {super.key});
@@ -51,9 +51,7 @@ class ManageCharacters extends StatelessWidget {
               'Sign-in needs a CCP client ID. Follow the setup steps in README.md and restart with EVE_CLIENT_ID.\n\nCallback URI\n$callback',
             )
           else ...[
-            const Text(
-              'Sign in once per character. EVE will ask for read-only access to skills and the training queue.',
-            ),
+            const Text(newPilotNotice),
             Center(
               child: TextButton(
                 onPressed: c.busy || !c.ready ? null : c.add,

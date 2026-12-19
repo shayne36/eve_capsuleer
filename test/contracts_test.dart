@@ -147,11 +147,10 @@ void main() {
   test(
     'contracts preserve market access and stay with the authorized pilot',
     () async {
-      final sso = FakeSso();
+      final sso = FakeSso.saved([1, 2]);
       final roster = CharacterRoster(sso, _Api());
       addTearDown(roster.dispose);
       await roster.load();
-      await roster.add();
       final pilot = roster.active!;
       await roster.connectOrders(pilot);
       sso.next = 2;
@@ -161,8 +160,7 @@ void main() {
       sso.next = 1;
       await roster.connectContracts(pilot);
       expect(sso.pilotGrants[1], {PilotAccess.orders, PilotAccess.contracts});
-      sso.next = 2;
-      await roster.add();
+      await roster.select(2);
       await expectLater(roster.contracts(pilot), throwsA(isA<SignInFailure>()));
       await expectLater(
         roster.contractItems(roster.active!, 10),
@@ -176,10 +174,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final roster = CharacterRoster(FakeSso(), api);
+    final roster = CharacterRoster(FakeSso.saved(), api);
     addTearDown(roster.dispose);
     await roster.load();
-    await roster.add();
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: MoreScreen(roster))),
     );

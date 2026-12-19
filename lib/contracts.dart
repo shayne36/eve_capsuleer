@@ -85,7 +85,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
     if (!authorized || reconnect) {
       return PilotAccessPrompt(
         roster: widget.roster,
-        access: PilotAccess.contracts,
+        access: const {PilotAccess.contracts},
         icon: Icons.description_outlined,
         title: 'View character contracts',
         description:

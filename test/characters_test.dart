@@ -1,12 +1,29 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:eve_capsuleer/characters.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
 import 'package:http/http.dart';
+import 'package:http/testing.dart';
 
 class FakeSso extends EveSso {
   FakeSso() : super(Client(), clientId: 'test');
+  // Restore pilots from before new sign-ins requested all feature scopes.
+  factory FakeSso.saved([List<int> ids = const [1]]) {
+    FlutterSecureStorage.setMockInitialValues({
+      'eve.characters.v1.test': jsonEncode([
+        for (final id in ids)
+          {'id': id, 'name': 'Pilot $id', 'refresh': 'token$id'},
+      ]),
+    });
+    return FakeSso()
+      ..queuePilots.addAll(ids)
+      ..next = ids.first;
+  }
+
   int next = 1;
+  final homePilots = <int>{};
   final queuePilots = <int>{};
   final wallets = <int>{};
   final assetPilots = <int>{};
@@ -20,7 +37,7 @@ class FakeSso extends EveSso {
     refresh: 'token$id',
     expiry: DateTime.now().add(const Duration(minutes: 10)),
     queueAccess: queuePilots.contains(id),
-    homeAccess: false,
+    homeAccess: homePilots.contains(id),
     walletAccess: wallets.contains(id),
     assetsAccess: assetPilots.contains(id),
     structuresAccess: structurePilots.contains(id),
@@ -37,7 +54,8 @@ class FakeSso extends EveSso {
     Set<CorpReport> reports = const {},
   }) async {
     queuePilots.add(next);
-    if (wallet) wallets.add(next);
+    if (homeDetails) homePilots.add(next);
+    if (wallet || homeDetails) wallets.add(next);
     if (assets) assetPilots.add(next);
     if (structures) structurePilots.add(next);
     pilotGrants[next] = pilotAccess;
@@ -53,7 +71,10 @@ class FakeSso extends EveSso {
 }
 
 class FakeEsi extends Esi {
-  FakeEsi() : super(Client());
+  FakeEsi() : super(MockClient((_) async => Response('', 503)));
+  @override
+  Future<JumpFatigue> fatigue(Session session) async =>
+      (expiry: null, lastJump: null, updated: null);
   @override
   Future<List<ReportRow>> corporationReport(
     Session session,
@@ -102,13 +123,12 @@ void main() {
     'report access stays with the authorized pilot and corporation',
     () async {
       FlutterSecureStorage.setMockInitialValues({});
-      final sso = FakeSso();
+      final sso = FakeSso.saved([1, 2]);
       final roster = CharacterRoster(sso, FakeEsi());
       await roster.load();
-      await roster.add();
       final one = roster.active!;
       sso.next = 2;
-      await roster.add();
+      await roster.select(2);
       await roster.authorizeReport(one, CorpReport.members);
       expect(roster.error, contains('Select Pilot 1'));
       expect(roster.authorizedFor(one, CorpReport.members), isFalse);

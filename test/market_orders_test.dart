@@ -97,17 +97,15 @@ void main() {
   test(
     'orders stay with the active pilot and preserve pilot sheet permissions',
     () async {
-      final sso = FakeSso();
+      final sso = FakeSso.saved([1, 2]);
       final roster = CharacterRoster(sso, _OrdersEsi());
       addTearDown(roster.dispose);
       await roster.load();
-      await roster.add();
       final pilot = roster.active!;
       await roster.connectPilotSheet(pilot, {PilotAccess.implants});
       await roster.connectOrders(pilot);
       expect(sso.pilotGrants[1], {PilotAccess.implants, PilotAccess.orders});
-      sso.next = 2;
-      await roster.add();
+      await roster.select(2);
       expect(roster.canRead(roster.active!, PilotAccess.orders), isFalse);
       await expectLater(
         roster.marketOrders(pilot),
@@ -117,10 +115,9 @@ void main() {
   );
 
   Future<void> open(WidgetTester tester, _OrdersEsi esi) async {
-    final roster = CharacterRoster(FakeSso(), esi);
+    final roster = CharacterRoster(FakeSso.saved(), esi);
     addTearDown(roster.dispose);
     await roster.load();
-    await roster.add();
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: MoreScreen(roster))),
     );

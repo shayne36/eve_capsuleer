@@ -33,7 +33,7 @@ class WalletScreen extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               pilot == null
-                  ? 'Add a pilot to view their wallet.'
+                  ? newPilotNotice
                   : 'Sign in as ${pilot.name} to grant read-only access to your balance, journal and market transactions.',
               textAlign: TextAlign.center,
             ),

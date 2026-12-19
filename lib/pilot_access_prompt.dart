@@ -17,7 +17,7 @@ class PilotAccessPrompt extends StatelessWidget {
   });
 
   final CharacterRoster roster;
-  final PilotAccess access;
+  final Set<PilotAccess> access;
   final IconData icon;
   final String title, description;
   final String? error;
@@ -38,10 +38,11 @@ class PilotAccessPrompt extends StatelessWidget {
         Text(description),
         const SizedBox(height: 12),
         const Text('Read-only access', style: TextStyle(color: cyan)),
-        Text(
-          access.scope,
-          style: const TextStyle(color: Color(0xffb4c5d9), fontSize: 13),
-        ),
+        for (final permission in access)
+          Text(
+            permission.scope,
+            style: const TextStyle(color: Color(0xffb4c5d9), fontSize: 13),
+          ),
         const SizedBox(height: 16),
         if (roster.busy)
           const LinearProgressIndicator()

@@ -150,7 +150,7 @@ class AssetsScreen extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               pilot == null
-                  ? 'Add a pilot to view their assets.'
+                  ? newPilotNotice
                   : 'Sign in as ${pilot.name} to see items by location, including ship and container contents. Access is read-only.',
               textAlign: TextAlign.center,
             ),

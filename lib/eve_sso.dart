@@ -8,9 +8,12 @@ import 'package:http/http.dart' as http;
 import 'package:jose/jose.dart';
 
 import 'contract.dart';
+import 'industry_data.dart';
 import 'isk.dart';
 
 const callback = 'eveauth-capsuleer://sso/callback';
+const newPilotNotice =
+    'Sign in once per character. EVE requests read-only access to skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining and corporation reports. Your corporation roles determine which reports you can view.';
 const skillsScope = 'esi-skills.read_skills.v1';
 const queueScope = 'esi-skills.read_skillqueue.v1';
 
@@ -19,9 +22,12 @@ enum PilotAccess {
   clones('Home and jump clones', 'esi-clones.read_clones.v1'),
   implants('Active implants', 'esi-clones.read_implants.v1'),
   orders('Market orders', 'esi-markets.read_character_orders.v1'),
-  contracts('Contracts', 'esi-contracts.read_character_contracts.v1');
+  contracts('Contracts', 'esi-contracts.read_character_contracts.v1'),
+  jobs('Industry jobs', 'esi-industry.read_character_jobs.v1'),
+  mining('Mining ledger', 'esi-industry.read_character_mining.v1');
 
   static const sheet = {fatigue, clones, implants};
+  static const industry = {jobs, mining};
 
   const PilotAccess(this.label, this.scope);
   final String label, scope;
@@ -872,20 +878,65 @@ class Esi {
         .timeout(const Duration(seconds: 15));
   }
 
+  Future<http.Response> _pilotResponse(
+    Session session,
+    String resource,
+    PilotAccess? access, [
+    Map<String, String>? query,
+  ]) async {
+    if (access != null && !session.pilotAccess.contains(access)) {
+      throw SignInFailure('Sign in to read ${access.label.toLowerCase()}.');
+    }
+    final response = await _character(session, resource, query);
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const SignInFailure('Reconnect this pilot to restore access.');
+    }
+    if (response.statusCode != 200) throw StateError('Pilot data unavailable');
+    return response;
+  }
+
   Future<dynamic> _pilotData(
     Session session,
     String resource, [
     PilotAccess? access,
   ]) async {
-    if (access != null && !session.pilotAccess.contains(access)) {
-      throw SignInFailure('Sign in to read ${access.label.toLowerCase()}.');
-    }
-    final response = await _character(session, resource);
-    if (response.statusCode == 401 || response.statusCode == 403) {
-      throw const SignInFailure('Reconnect this pilot to restore access.');
-    }
-    if (response.statusCode != 200) throw StateError('Pilot data unavailable');
+    final response = await _pilotResponse(session, resource, access);
     return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  Future<List<IndustryJob>> industryJobs(Session session) async {
+    final response = await _pilotResponse(
+      session,
+      'industry/jobs',
+      PilotAccess.jobs,
+      {'include_completed': 'true'},
+    );
+    final data = jsonDecode(utf8.decode(response.bodyBytes)) as List;
+    return data.cast<Map<String, dynamic>>().map(IndustryJob.fromJson).toList()
+      ..sort(IndustryJob.compare);
+  }
+
+  Future<List<MiningEntry>> miningLedger(Session session) async {
+    final entries = <MiningEntry>[];
+    var pages = 1;
+    for (var page = 1; page <= pages; page++) {
+      final response = await _pilotResponse(
+        session,
+        'mining',
+        PilotAccess.mining,
+        {'page': '$page'},
+      );
+      if (page == 1) pages = _pages(response);
+      for (final row in jsonDecode(utf8.decode(response.bodyBytes)) as List) {
+        entries.add((
+          date: row['date'] as String,
+          system: row['solar_system_id'] as int,
+          type: row['type_id'] as int,
+          quantity: row['quantity'] as int,
+        ));
+      }
+    }
+    return entries..sort((a, b) => b.date.compareTo(a.date));
   }
 
   DateTime? _timestamp(String? value) =>
