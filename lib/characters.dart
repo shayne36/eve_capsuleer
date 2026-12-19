@@ -23,6 +23,7 @@ class CharacterRoster extends ChangeNotifier {
   List<({Pilot pilot, String token})> _entries = [];
   final _sessions = <int, Session>{};
   final summaries = <int, PilotSummary>{};
+  final lastUpdated = <int, DateTime>{};
   final corporations = <int, Future<Corporation?>>{};
   Iterable<Pilot> get pilots => _entries.map((e) => e.pilot);
   Pilot? get active => pilots.firstOrNull;
@@ -98,6 +99,7 @@ class CharacterRoster extends ChangeNotifier {
     final ids = pilots.map((p) => p.id).toSet();
     _sessions.removeWhere((id, _) => !ids.contains(id));
     summaries.removeWhere((id, _) => !ids.contains(id));
+    lastUpdated.removeWhere((id, _) => !ids.contains(id));
     corporations.removeWhere((id, _) => !ids.contains(id));
   }
 
@@ -340,7 +342,11 @@ class CharacterRoster extends ChangeNotifier {
 
   Future<SkillSheet?> _loadSheet(Session session) async {
     try {
-      return await esi.skills(session);
+      final sheet = await esi.skills(session);
+      if (_sessions[session.id] == session) {
+        lastUpdated[session.id] = DateTime.now();
+      }
+      return sheet;
     } catch (_) {
       return null;
     }

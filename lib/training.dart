@@ -42,8 +42,36 @@ double? trainingProgress(Training item, DateTime now) {
       .clamp(0.0, 1.0);
 }
 
+String localSchedule(DateTime time) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final d = time.toLocal();
+  String pad(int value) => value.toString().padLeft(2, '0');
+  return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]} ${pad(d.hour)}:${pad(d.minute)}';
+}
+
 class TrainingCard extends StatelessWidget {
-  const TrainingCard(this.roster, {super.key});
+  const TrainingCard(
+    this.roster, {
+    this.compact = false,
+    this.initiallyExpanded = false,
+    super.key,
+  });
+  final bool initiallyExpanded;
+  final bool compact;
   final CharacterRoster roster;
 
   @override
@@ -95,14 +123,28 @@ class TrainingCard extends StatelessWidget {
             child: ListTile(title: Text('Training queue is empty')),
           );
         }
-        return _NamedQueue(roster.esi, queue, roster.sheet?.skills);
+        return _NamedQueue(
+          roster.esi,
+          queue,
+          roster.sheet?.skills,
+          compact,
+          initiallyExpanded,
+        );
       },
     );
   }
 }
 
 class _NamedQueue extends StatefulWidget {
-  const _NamedQueue(this.esi, this.queue, this.skills);
+  const _NamedQueue(
+    this.esi,
+    this.queue,
+    this.skills,
+    this.compact,
+    this.initiallyExpanded,
+  );
+  final bool initiallyExpanded;
+  final bool compact;
   final Esi esi;
   final List<Training> queue;
   final List<Skill>? skills;
@@ -120,12 +162,22 @@ class _NamedQueueState extends State<_NamedQueue> {
       widget.queue,
       snapshot.data ?? const {},
       skills: widget.skills,
+      compact: widget.compact,
+      initiallyExpanded: widget.initiallyExpanded,
     ),
   );
 }
 
 class _TrainingList extends StatefulWidget {
-  const _TrainingList(this.queue, this.names, {this.skills});
+  const _TrainingList(
+    this.queue,
+    this.names, {
+    this.skills,
+    this.compact = false,
+    this.initiallyExpanded = false,
+  });
+  final bool initiallyExpanded;
+  final bool compact;
   final List<Training> queue;
   final Map<int, String> names;
   final List<Skill>? skills;
@@ -136,7 +188,7 @@ class _TrainingList extends StatefulWidget {
 
 class _TrainingListState extends State<_TrainingList> {
   Timer? timer;
-  bool expanded = false;
+  late bool expanded = widget.initiallyExpanded;
   bool bright = true;
 
   @override
@@ -212,6 +264,83 @@ class _TrainingListState extends State<_TrainingList> {
       );
     }
 
+    if (widget.compact) {
+      return ExpansionTile(
+        initiallyExpanded: widget.initiallyExpanded,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+        showTrailingIcon: false,
+        onExpansionChanged: (value) => setState(() => expanded = value),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title(first),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+            Icon(
+              expanded ? Icons.keyboard_arrow_down : Icons.arrow_forward,
+              size: 20,
+            ),
+          ],
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (finish == null)
+                  const Text('Training paused or unscheduled')
+                else if (upcoming)
+                  Text('Starts ${localSchedule(start)}')
+                else
+                  Text('Ends ${localSchedule(finish)}'),
+                boxes(first),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: LinearProgressIndicator(
+                value: progress ?? 0,
+                minHeight: 4,
+                color: const Color(0xff6ce9f4),
+                backgroundColor: Colors.white24,
+                semanticsLabel: 'Training time elapsed',
+              ),
+            ),
+            if (end != null)
+              Text(
+                'Queue ends ${localSchedule(end)} (${countdown(end.difference(now))})',
+              )
+            else
+              const Text('Queue finish time unavailable'),
+            Text(
+              'Training queue (${pending.length}) · ${widget.queue.length - pending.length} finished',
+            ),
+          ],
+        ),
+        children: [
+          if (expanded)
+            for (final s in pending)
+              ListTile(
+                dense: true,
+                title: Text(title(s)),
+                trailing: boxes(s),
+                subtitle: Text(
+                  s.finish == null
+                      ? 'Unscheduled'
+                      : 'Ends ${localSchedule(s.finish!)}',
+                ),
+              ),
+        ],
+      );
+    }
     return Card(
       child: ExpansionTile(
         onExpansionChanged: (value) => setState(() => expanded = value),

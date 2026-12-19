@@ -382,7 +382,12 @@ typedef Corporation = ({
   bool npc,
 });
 typedef ReportRow = ({String label, String? value, num? balance});
-typedef HomeDetails = ({num? balance, String? location, String? ship});
+typedef HomeDetails = ({
+  num? balance,
+  String? location,
+  String? ship,
+  bool? docked,
+});
 typedef Asset = ({
   int id,
   int type,
@@ -413,6 +418,8 @@ class Esi {
     'X-Compatibility-Date': '2026-12-17',
   };
   final _names = <int, String>{};
+  final _profiles = <int, ({String? birthday, num? security})>{};
+  ({String? birthday, num? security})? profileFor(int id) => _profiles[id];
 
   Future<Corporation?> corporation(int pilot) async {
     Future<Map<String, dynamic>> get(String path) async => _read(
@@ -421,7 +428,12 @@ class Esi {
           .timeout(const Duration(seconds: 12)),
     );
     try {
-      final id = (await get('/characters/$pilot'))['corporation_id'] as int;
+      final character = await get('/characters/$pilot');
+      _profiles[pilot] = (
+        birthday: (character['birthday'] as String?)?.split('T').first,
+        security: character['security_status'] as num?,
+      );
+      final id = character['corporation_id'] as int;
       final corp = await get('/corporations/$id');
       final ceo = corp['ceo_id'] as int?;
       final alliance = corp['alliance_id'] as int?;
@@ -726,14 +738,17 @@ class Esi {
 
     final wallet = safely(() => walletBalance(session));
     if (!session.homeAccess) {
-      return (balance: await wallet, location: null, ship: null);
+      return (balance: await wallet, location: null, ship: null, docked: null);
     }
     final location = safely(() async {
       final data = _read(await _character(session, 'location'));
       final system = data['solar_system_id'] as int;
       final station = data['station_id'] as int?;
       final names = await skillNames([system, ?station]);
-      return names[station] ?? names[system] ?? 'System #$system';
+      return (
+        name: names[station] ?? names[system] ?? 'System #$system',
+        docked: station != null || data['structure_id'] != null,
+      );
     });
     final ship = safely(() async {
       final data = _read(await _character(session, 'ship'));
@@ -741,7 +756,13 @@ class Esi {
       final label = (await skillNames([type]))[type];
       return label ?? data['ship_name'] as String;
     });
-    return (balance: await wallet, location: await location, ship: await ship);
+    final place = await location;
+    return (
+      balance: await wallet,
+      location: place?.name,
+      ship: await ship,
+      docked: place?.docked,
+    );
   }
 
   Future<Map<int, String>> skillNames(Iterable<int> skillIds) async {

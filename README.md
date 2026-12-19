@@ -4,7 +4,11 @@ This standalone Flutter app opens in demo mode until you add a character. The An
 
 ## Home
 
-**Characters** lists saved pilots with their portraits, corporations, skill points and training status. Tap a pilot to make them active. Tap the active pilot to open Skills and expand the queue. **Corporations** groups the saved pilots by their current corporation. Pull down or tap refresh to update the roster.
+**Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
+
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Plans or Alerts. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+
+Finish times and the last successful skill update use the device's local time. The background is illustrative. The pilot's actual ship and docking status appear when location and ship access is granted.
 
 To include balances, location and ship type, enable `esi-wallet.read_character_wallet.v1`, `esi-location.read_location.v1` and `esi-location.read_ship_type.v1` alongside the two skills permissions in [CCP My Applications](https://developers.eveonline.com/applications). Tap **Wallet, location & ship** on a pilot and approve access for that same pilot. These additional permissions are not required for ordinary sign-in. Home shows a station name when available, otherwise the solar system.
 

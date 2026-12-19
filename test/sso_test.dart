@@ -130,7 +130,10 @@ void main() {
             expect(request.headers.containsKey('Authorization'), isFalse);
           }
           return switch (path) {
-            '/characters/42' => Response('{"corporation_id":87}', 200),
+            '/characters/42' => Response(
+              '{"corporation_id":87,"birthday":"2012-05-09T12:00:00Z","security_status":4.78}',
+              200,
+            ),
             '/corporations/87' => Response(
               '{"name":"Test Corp","ticker":"TC","member_count":6}',
               200,
@@ -150,11 +153,14 @@ void main() {
         }),
       );
       expect((await esi.corporation(42))?.name, 'Test Corp');
+      expect(esi.profileFor(42), (birthday: '2012-05-09', security: 4.78));
+      expect(esi.profileFor(43), isNull);
       await expectLater(esi.homeDetails(basic), throwsStateError);
       expect(await esi.homeDetails(session), (
         balance: 123456.78,
         location: 'Jita',
         ship: 'Rifter',
+        docked: false,
       ));
     },
   );

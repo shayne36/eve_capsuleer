@@ -9,6 +9,8 @@ import 'isk.dart';
 import 'skill_groups.dart';
 import 'skill_level_boxes.dart';
 import 'training.dart';
+import 'character_details.dart';
+import 'character_navigation.dart';
 
 const homeBar = Color(0xff182840);
 const _row = Color(0xff121e2e);
@@ -16,9 +18,33 @@ const _accent = Color(0xff69e7ed);
 const _muted = TextStyle(color: Color(0xffaec2d7), fontSize: 13);
 
 class Dashboard extends StatelessWidget {
-  const Dashboard(this.roster, {required this.onOpenSkills, super.key});
+  const Dashboard(this.roster, {super.key});
   final CharacterRoster roster;
-  final VoidCallback onOpenSkills;
+
+  @override
+  Widget build(BuildContext context) =>
+      DefaultTabController(length: 2, child: _HomeTabs(roster));
+}
+
+class _HomeTabs extends StatelessWidget {
+  const _HomeTabs(this.roster);
+  final CharacterRoster roster;
+
+  Future<void> openCharacter(BuildContext context, Pilot pilot) async {
+    if (roster.active?.id != pilot.id) {
+      await roster.select(pilot.id);
+    }
+    if (!context.mounted || roster.active?.id != pilot.id) return;
+    final tab = await Navigator.push<HomeSection>(
+      context,
+      MaterialPageRoute<HomeSection>(
+        builder: (_) => CharacterDetails(roster, pilot),
+      ),
+    );
+    if (tab != null && context.mounted) {
+      DefaultTabController.of(context).animateTo(tab.index);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,150 +66,144 @@ class Dashboard extends StatelessWidget {
         children: rows,
       ),
     );
-    return DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          const ColoredBox(
-            color: homeBar,
-            child: TabBar(
-              indicatorSize: TabBarIndicatorSize.tab,
-              indicatorColor: _accent,
-              labelColor: Colors.white,
-              unselectedLabelColor: Color(0xffaebfd8),
-              tabs: [
-                Tab(text: 'Characters'),
-                Tab(text: 'Corporations'),
-              ],
+    return Column(
+      children: [
+        const ColoredBox(
+          color: homeBar,
+          child: TabBar(
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicatorColor: _accent,
+            labelColor: Colors.white,
+            unselectedLabelColor: Color(0xffaebfd8),
+            tabs: [
+              Tab(text: 'Characters'),
+              Tab(text: 'Corporations'),
+            ],
+          ),
+        ),
+        if (roster.busy) const LinearProgressIndicator(minHeight: 2),
+        if (roster.error != null)
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Text(
+              roster.error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
-          if (roster.busy) const LinearProgressIndicator(minHeight: 2),
-          if (roster.error != null)
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Text(
-                roster.error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                list([
-                  if (pilots.isEmpty) ...[
-                    const ListTile(
-                      leading: CircleAvatar(child: Icon(Icons.person)),
-                      title: Text('Demo Capsuleer'),
-                      subtitle: Text('Sample character · 85,240,182 SP'),
+        Expanded(
+          child: TabBarView(
+            children: [
+              list([
+                if (pilots.isEmpty) ...[
+                  const ListTile(
+                    leading: CircleAvatar(child: Icon(Icons.person)),
+                    title: Text('Demo Capsuleer'),
+                    subtitle: Text('Sample character · 85,240,182 SP'),
+                  ),
+                  TrainingCard(roster),
+                  const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Use the person icon above to add your characters.',
                     ),
-                    TrainingCard(roster),
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text(
-                        'Use the person icon above to add your characters.',
-                      ),
-                    ),
-                  ],
-                  for (final pilot in pilots)
-                    _PilotRow(
-                      key: ValueKey(pilot.id),
-                      roster: roster,
-                      pilot: pilot,
-                      onOpenSkills: onOpenSkills,
-                    ),
-                ]),
-                if (pilots.isEmpty)
-                  const Center(
-                    child: Text('Add a character to see its corporation.'),
-                  )
-                else
-                  FutureBuilder<List<Corporation?>>(
-                    key: ValueKey(pilots.map((p) => p.id).join(',')),
-                    future: Future.wait([
-                      for (final p in pilots)
-                        roster.corporations[p.id] ?? Future.value(null),
-                    ]),
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      final groups = <int?, List<Pilot>>{};
-                      final profiles = <int?, Corporation?>{};
-                      for (final (i, corp) in snapshot.data!.indexed) {
-                        profiles[corp?.id] = corp;
-                        (groups[corp?.id] ??= []).add(pilots[i]);
-                      }
-                      return list([
-                        for (final group in groups.entries)
-                          Material(
-                            color: _row,
-                            child: ExpansionTile(
-                              key: PageStorageKey('corporation-${group.key}'),
-                              leading: _Portrait(
-                                id: group.key,
-                                corporation: true,
-                              ),
-                              title: Text(
-                                profiles[group.key]?.name ??
-                                    'Corporation unavailable',
-                              ),
-                              subtitle: CorporationProfile(
-                                profiles[group.key],
-                                group.value.length,
-                              ),
-                              children: [
-                                for (final p in group.value)
-                                  ListTile(
-                                    title: Text(p.name),
-                                    selected: roster.active == p,
-                                    trailing: Icon(
-                                      roster.active == p
-                                          ? Icons.check_circle_outline
-                                          : Icons.swap_horiz,
-                                    ),
-                                    onTap: roster.busy
-                                        ? null
-                                        : () => roster.active == p
-                                              ? onOpenSkills()
-                                              : roster.select(p.id),
+                  ),
+                ],
+                for (final pilot in pilots)
+                  _PilotRow(
+                    key: ValueKey(pilot.id),
+                    roster: roster,
+                    pilot: pilot,
+                    onOpen: () => openCharacter(context, pilot),
+                  ),
+              ]),
+              if (pilots.isEmpty)
+                const Center(
+                  child: Text('Add a character to see its corporation.'),
+                )
+              else
+                FutureBuilder<List<Corporation?>>(
+                  key: ValueKey(pilots.map((p) => p.id).join(',')),
+                  future: Future.wait([
+                    for (final p in pilots)
+                      roster.corporations[p.id] ?? Future.value(null),
+                  ]),
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final groups = <int?, List<Pilot>>{};
+                    final profiles = <int?, Corporation?>{};
+                    for (final (i, corp) in snapshot.data!.indexed) {
+                      profiles[corp?.id] = corp;
+                      (groups[corp?.id] ??= []).add(pilots[i]);
+                    }
+                    return list([
+                      for (final group in groups.entries)
+                        Material(
+                          color: _row,
+                          child: ExpansionTile(
+                            key: PageStorageKey('corporation-${group.key}'),
+                            leading: _Portrait(
+                              id: group.key,
+                              corporation: true,
+                            ),
+                            title: Text(
+                              profiles[group.key]?.name ??
+                                  'Corporation unavailable',
+                            ),
+                            subtitle: CorporationProfile(
+                              profiles[group.key],
+                              group.value.length,
+                            ),
+                            children: [
+                              for (final p in group.value)
+                                ListTile(
+                                  title: Text(p.name),
+                                  selected: roster.active == p,
+                                  trailing: Icon(
+                                    roster.active == p
+                                        ? Icons.check_circle_outline
+                                        : Icons.swap_horiz,
                                   ),
-                                if (profiles[group.key] case final corp?
-                                    when !corp.npc)
-                                  ListTile(
-                                    leading: const Icon(
-                                      Icons.lock_outline,
-                                      color: _accent,
-                                    ),
-                                    title: const Text('Corporation reports'),
-                                    subtitle: const Text(
-                                      'Members, wallets and divisions',
-                                    ),
-                                    trailing: const Icon(Icons.chevron_right),
-                                    onTap: roster.busy
-                                        ? null
-                                        : () => Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  CorporationReports(
-                                                    roster,
-                                                    corp,
-                                                    group.value,
-                                                  ),
+                                  onTap: roster.busy
+                                      ? null
+                                      : () => openCharacter(context, p),
+                                ),
+                              if (profiles[group.key] case final corp?
+                                  when !corp.npc)
+                                ListTile(
+                                  leading: const Icon(
+                                    Icons.lock_outline,
+                                    color: _accent,
+                                  ),
+                                  title: const Text('Corporation reports'),
+                                  subtitle: const Text(
+                                    'Members, wallets and divisions',
+                                  ),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: roster.busy
+                                      ? null
+                                      : () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => CorporationReports(
+                                              roster,
+                                              corp,
+                                              group.value,
                                             ),
                                           ),
-                                  ),
-                              ],
-                            ),
+                                        ),
+                                ),
+                            ],
                           ),
-                      ]);
-                    },
-                  ),
-              ],
-            ),
+                        ),
+                    ]);
+                  },
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -224,12 +244,12 @@ class _PilotRow extends StatelessWidget {
   const _PilotRow({
     required this.roster,
     required this.pilot,
-    required this.onOpenSkills,
+    required this.onOpen,
     super.key,
   });
   final CharacterRoster roster;
   final Pilot pilot;
-  final VoidCallback onOpenSkills;
+  final VoidCallback onOpen;
 
   Future<void> connect(BuildContext context) async {
     final approved = await showDialog<bool>(
@@ -262,9 +282,7 @@ class _PilotRow extends StatelessWidget {
     return Material(
       color: active ? const Color(0xff182b3e) : _row,
       child: InkWell(
-        onTap: roster.busy
-            ? null
-            : () => active ? onOpenSkills() : roster.select(pilot.id),
+        onTap: roster.busy ? null : onOpen,
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 14, 14),
           decoration: BoxDecoration(

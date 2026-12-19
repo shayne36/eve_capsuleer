@@ -75,10 +75,7 @@ class _MainScreenState extends State<MainScreen> {
     final pages = [
       ListenableBuilder(
         listenable: characters,
-        builder: (context, _) => Dashboard(
-          characters,
-          onOpenSkills: () => setState(() => selectedIndex = 1),
-        ),
+        builder: (context, _) => Dashboard(characters),
       ),
       ListenableBuilder(
         listenable: characters,

@@ -144,6 +144,11 @@ void main() {
       await tester.tap(find.text('Pilot 2'));
       await tester.pumpAndSettle();
       expect(roster.active?.id, 2);
+      expect(find.byTooltip('Character menu'), findsOneWidget);
+      expect(find.text('200 SP'), findsOneWidget);
+      expect(find.text('100 SP'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Characters'));
       await tester.pumpAndSettle();
       expect(find.text('Pilot 1'), findsOneWidget);
@@ -151,6 +156,107 @@ void main() {
     },
   );
 
+  testWidgets(
+    'character details show the tapped pilot and link to their skills',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'eve.characters.v1.test': '[{"id":1,"name":"Pilot 1","refresh":"token1"},{"id":2,"name":"Pilot 2","refresh":"token2"}]',
+      });
+      final sso = FakeSso()
+        ..queuePilots.addAll([1, 2])
+        ..wallets.add(2);
+      final roster = CharacterRoster(sso, _WalletEsi());
+      addTearDown(roster.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: MainScreen(characters: roster)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilot 1'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Character menu'), findsOneWidget);
+      expect(find.text('100 SP'), findsOneWidget);
+      expect(find.text('Wallet balance'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilot 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilot 2'), findsOneWidget);
+      expect(find.text('Example Corp [EX]'), findsOneWidget);
+      expect(find.text('200 SP'), findsOneWidget);
+      expect(find.text('1,234,567.80 ISK'), findsOneWidget);
+      expect(find.textContaining('Training queue (1)'), findsOneWidget);
+      await tester.tap(find.text('200 SP'));
+      await tester.pumpAndSettle();
+      expect(find.text('20 SP unallocated'), findsOneWidget);
+      await tester.tap(find.byTooltip('Character menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(Drawer), matching: find.text('Skills')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('200 SP total'), findsOneWidget);
+      expect(roster.active?.id, 2);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('20 SP unallocated'), findsOneWidget);
+      await tester.tap(find.text('Wallet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Journal'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Training'));
+      await tester.pumpAndSettle();
+      expect(find.text('Training queue'), findsOneWidget);
+      expect(find.text('Unscheduled'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Character menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Corporations'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2 saved pilots'), findsOneWidget);
+      expect(roster.active?.id, 2);
+    },
+  );
+  testWidgets(
+    'phone shortcuts scroll and return to the pilot from assets, plans and alerts',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      FlutterSecureStorage.setMockInitialValues({
+        'eve.characters.v1.test':
+            '[{"id":1,"name":"Pilot 1","refresh":"token1"}]',
+      });
+      final roster = CharacterRoster(FakeSso()..queuePilots.add(1), FakeEsi());
+      addTearDown(roster.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: MainScreen(characters: roster)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilot 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alerts').hitTestable(), findsNothing);
+      for (final (label, title) in [
+        ('Assets', 'Authorize with EVE'),
+        ('Plans', 'Skill plans'),
+        ('Alerts', 'Queue alerts & widget'),
+      ]) {
+        if (label == 'Plans') {
+          await tester.drag(find.text('Training'), const Offset(-260, 0));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsWidgets);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Character menu'), findsOneWidget);
+        expect(roster.active?.id, 1);
+      }
+    },
+  );
   testWidgets('Home separates thousands in a saved pilot’s SP total', (
     tester,
   ) async {
@@ -339,6 +445,41 @@ void main() {
     expect(find.textContaining('Test skill 1'), findsNothing);
   });
 
+  testWidgets('compact training shows local times and expands the queue', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final roster = CharacterRoster(FakeSso(), FakeEsi());
+    addTearDown(roster.dispose);
+    await roster.load();
+    await roster.add();
+    final now = DateTime.now().toUtc();
+    final finish = now.add(const Duration(hours: 1));
+    final end = now.add(const Duration(days: 3));
+    roster.training = Future.value([
+      (
+        id: 1,
+        level: 3,
+        position: 0,
+        start: now.subtract(const Duration(hours: 1)),
+        finish: finish,
+      ),
+      (id: 2, level: 4, position: 1, start: finish, finish: end),
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: TrainingCard(roster, compact: true))),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ends ${localSchedule(finish)}'), findsOneWidget);
+    expect(
+      find.textContaining('Queue ends ${localSchedule(end)}'),
+      findsOneWidget,
+    );
+    await tester.tap(find.textContaining('Training queue (2)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Test skill 2'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets(
     'Only the active target pulses for repeated levels of one skill',
     (tester) async {
