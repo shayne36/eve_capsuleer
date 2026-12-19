@@ -1,6 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:eve_capsuleer/characters.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
 import 'package:eve_capsuleer/main.dart';
+import 'package:eve_capsuleer/skills.dart';
+import 'package:eve_capsuleer/skill_level_boxes.dart';
+import 'package:eve_capsuleer/training.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -8,7 +13,421 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'characters_test.dart' show FakeSso, FakeEsi;
 
+class _OfflineNames extends FakeEsi {
+  bool offline = true;
+
+  @override
+  Future<Map<int, String>> skillNames(Iterable<int> skills) async {
+    if (offline) throw StateError('Lookup failed');
+    return super.skillNames(skills);
+  }
+}
+
 void main() {
+  testWidgets('Home separates thousands in a saved pilot’s SP total', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final roster = CharacterRoster(FakeSso()..next = 3277323, FakeEsi());
+    addTearDown(roster.dispose);
+    await tester.pumpWidget(MaterialApp(home: MainScreen(characters: roster)));
+    await tester.pumpAndSettle();
+    await roster.add();
+    await tester.pumpAndSettle();
+    expect(find.text('327,732,300 SP'), findsOneWidget);
+  });
+
+  test('Only SP within the next level contributes to the sweep', () {
+    double progress(int id, int level, int sp) =>
+        nextLevelProgress((id: id, trained: level, active: level, points: sp));
+    expect(progress(3300, 0, 125), 0.5);
+    expect(progress(3300, 3, 8000), 0);
+    expect(progress(11207, 3, 48000), 0);
+    expect(progress(11207, 3, 159765), 0.5);
+    expect(progress(3300, 5, 256000), 0);
+    expect(progress(-1, 1, 400), 0);
+  });
+
+  testWidgets('Only the next box fills counterclockwise from noon', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: SkillLevelBoxes(3, progress: 0.25)),
+      ),
+    );
+    final boxes = find.descendant(
+      of: find.byType(SkillLevelBoxes),
+      matching: find.byType(DecoratedBox),
+    );
+    for (var i = 0; i < 5; i++) {
+      final sweep = find.descendant(
+        of: boxes.at(i),
+        matching: find.byType(CustomPaint),
+      );
+      expect(sweep, i == 3 ? findsOneWidget : findsNothing);
+      if (i == 3) {
+        expect(
+          sweep,
+          paints..arc(
+            startAngle: -math.pi / 2,
+            sweepAngle: -math.pi / 2,
+            useCenter: true,
+            color: Colors.cyanAccent,
+          ),
+        );
+      }
+    }
+    expect(
+      find.bySemanticsLabel('Trained level 3 of 5, 25.0% toward level 4'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Five boxes fill left to right for levels zero through five', (
+    tester,
+  ) async {
+    for (var level = 0; level <= 5; level++) {
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: SkillLevelBoxes(level))),
+      );
+      expect(
+        find.bySemanticsLabel('Trained level $level of 5'),
+        findsOneWidget,
+      );
+      final boxes = tester.widgetList<DecoratedBox>(
+        find.descendant(
+          of: find.byType(SkillLevelBoxes),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final decorations = boxes.map((box) => box.decoration as BoxDecoration);
+      expect(decorations.map((box) => box.color), [
+        ...List.filled(level, Colors.cyanAccent),
+        ...List.filled(5 - level, Colors.transparent),
+      ]);
+      expect(decorations.every((box) => box.border != null), isTrue);
+    }
+  });
+
+  test(
+    'trainable checks all active prerequisites and excludes maxed skills',
+    () {
+      final pilot = PilotSkills([
+        (id: 3300, trained: 5, active: 5, points: 256000),
+        (id: 3301, trained: 3, active: 2, points: 8000),
+        (id: 3302, trained: 3, active: 3, points: 8000),
+        (id: 3303, trained: 0, active: 0, points: 0),
+      ]);
+      final available = pilot.select(SkillView.trainable).map((s) => s.id);
+      expect(available, containsAll([3302, 3303, 3305]));
+      for (final id in [3300, 3301, 3304]) {
+        expect(available, isNot(contains(id)));
+      }
+      expect(pilot.select(SkillView.trained).length, 3);
+      expect(pilot.missing(3304), ['Small Hybrid Turret 3']);
+      expect(
+        pilot.select(SkillView.all).where((s) => s.id == 3300).single.points,
+        256000,
+      );
+    },
+  );
+
+  testWidgets('switch views while searching untrained skills', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(const EveCapsuleer());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skills'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Hybrid Turret');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching skills.'), findsOneWidget);
+    Future<void> select(String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -280));
+      await tester.pumpAndSettle();
+    }
+
+    await select('Can train');
+    expect(find.text('Small Hybrid Turret'), findsOneWidget);
+    expect(find.text('Medium Hybrid Turret'), findsNothing);
+    await select('All skills');
+    expect(find.text('Medium Hybrid Turret'), findsOneWidget);
+    expect(find.textContaining('Requires Small Hybrid Turret 3'), findsWidgets);
+    await select('Trained');
+    expect(find.text('No matching skills.'), findsOneWidget);
+  });
+
+  testWidgets('empty, completed and upcoming queue states', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final roster = CharacterRoster(FakeSso(), FakeEsi());
+    addTearDown(roster.dispose);
+    await roster.load();
+    await roster.add();
+    Future<void> showQueue(List<Training> queue) async {
+      roster.training = Future.value(queue);
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: TrainingCard(roster))),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final now = DateTime.now().toUtc();
+    final past = (
+      id: 1,
+      level: 2,
+      position: 0,
+      start: now.subtract(const Duration(hours: 2)),
+      finish: now.subtract(const Duration(hours: 1)),
+    );
+    await showQueue([]);
+    expect(find.text('Training queue is empty'), findsOneWidget);
+    await showQueue([past]);
+    expect(find.text('Training complete'), findsOneWidget);
+    await showQueue([
+      past,
+      (
+        id: 2,
+        level: 3,
+        position: 1,
+        start: now.add(const Duration(hours: 1)),
+        finish: now.add(const Duration(hours: 2)),
+      ),
+    ]);
+    expect(find.textContaining('Starts in'), findsOneWidget);
+    expect(
+      tester.widget<SkillLevelBoxes>(find.byType(SkillLevelBoxes)).training,
+      isFalse,
+    );
+    expect(find.textContaining('Test skill 2'), findsOneWidget);
+    expect(find.textContaining('Test skill 1'), findsNothing);
+  });
+
+  testWidgets(
+    'Only the active target pulses for repeated levels of one skill',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final roster = CharacterRoster(FakeSso(), FakeEsi());
+      addTearDown(roster.dispose);
+      await roster.load();
+      await roster.add();
+      final now = DateTime.now().toUtc();
+      roster.training = Future.value([
+        (
+          id: 1,
+          level: 3,
+          position: 0,
+          start: now.subtract(const Duration(hours: 1)),
+          finish: now.add(const Duration(hours: 1)),
+        ),
+        (
+          id: 1,
+          level: 4,
+          position: 1,
+          start: now.add(const Duration(hours: 1)),
+          finish: now.add(const Duration(hours: 2)),
+        ),
+      ]);
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: TrainingCard(roster))),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Training queue (2)'));
+      await tester.pumpAndSettle();
+      final boxes = find.byType(SkillLevelBoxes);
+      final rows = tester.widgetList<SkillLevelBoxes>(boxes).toList();
+      expect(rows.map((r) => r.level), [2, 2]);
+      expect(rows.map((r) => r.target), [3, 4]);
+      expect(rows.map((r) => r.training), [true, false]);
+      final cells = find.descendant(
+        of: boxes.first,
+        matching: find.byType(DecoratedBox),
+      );
+      final pulse = find.descendant(
+        of: cells.at(2),
+        matching: find.byType(AnimatedOpacity),
+      );
+      expect(
+        find.descendant(of: boxes, matching: find.byType(AnimatedOpacity)),
+        findsOneWidget,
+      );
+      final initial = tester.widget<AnimatedOpacity>(pulse).opacity;
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<AnimatedOpacity>(pulse).opacity, isNot(initial));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<AnimatedOpacity>(pulse).opacity, initial);
+    },
+  );
+
+  test('training time is bounded and countdown spans days', () {
+    final start = DateTime.utc(2026, 12, 18);
+    final item = (
+      id: 1,
+      level: 3,
+      position: 0,
+      start: start,
+      finish: start.add(const Duration(hours: 2)),
+    );
+    expect(trainingProgress(item, start.subtract(const Duration(hours: 1))), 0);
+    expect(trainingProgress(item, start.add(const Duration(hours: 1))), 0.5);
+    expect(trainingProgress(item, start.add(const Duration(hours: 3))), 1);
+    expect(countdown(const Duration(hours: 62, seconds: 4)), '2d 14:00:04');
+  });
+
+  testWidgets('demo queue expands to show upcoming levels', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(const EveCapsuleer());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skills'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('remaining'), findsOneWidget);
+    await tester.tap(find.text('Training queue (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Queue finishes in'), findsOneWidget);
+    expect(
+      find.textContaining('Power Grid Management · Level 4'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('one sign-in automatically shows training on both tabs', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final roster = CharacterRoster(FakeSso(), FakeEsi());
+    addTearDown(roster.dispose);
+    await tester.pumpWidget(MaterialApp(home: MainScreen(characters: roster)));
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('More'));
+    await tap(find.text('Manage Characters'));
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await tap(find.byType(TextButton));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    for (final tab in ['Home', 'Skills']) {
+      await tap(find.text(tab));
+      expect(find.text('Training paused or unscheduled'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SkillLevelBoxes),
+          matching: find.byType(AnimatedOpacity),
+        ),
+        findsNothing,
+      );
+      expect(find.textContaining('Test skill 1 · Level 3'), findsOneWidget);
+      expect(find.textContaining('remaining'), findsNothing);
+    }
+  });
+
+  testWidgets('existing skills-only pilot can reconnect once from Home', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'eve.characters.v1.test':
+          '[{"id":1,"name":"Pilot 1","refresh":"token1"}]',
+    });
+    final sso = FakeSso();
+    final roster = CharacterRoster(sso, FakeEsi());
+    addTearDown(roster.dispose);
+    await tester.pumpWidget(MaterialApp(home: MainScreen(characters: roster)));
+    await tester.pumpAndSettle();
+    expect(find.text('100 SP'), findsOneWidget);
+    sso.next = 2;
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(roster.active?.id, 1);
+    expect(find.textContaining('Select Pilot 1'), findsOneWidget);
+    sso.next = 1;
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Training paused or unscheduled'), findsOneWidget);
+    expect(find.text('Sign in'), findsNothing);
+    expect(roster.pilots.length, 1);
+    final restored = CharacterRoster(sso, FakeEsi());
+    addTearDown(restored.dispose);
+    await restored.load();
+    expect((await restored.training)!.single.id, 1);
+  });
+
+  testWidgets('Name lookup can fail and retry without losing SP', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final esi = _OfflineNames();
+    final roster = CharacterRoster(FakeSso(), esi);
+    addTearDown(roster.dispose);
+    await tester.pumpWidget(MaterialApp(home: MainScreen(characters: roster)));
+    await tester.pumpAndSettle();
+    await roster.add();
+    await tester.tap(find.text('Skills'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skill #1'), findsOneWidget);
+    expect(find.textContaining('100 SP total'), findsOneWidget);
+    esi.offline = false;
+    await tester.tap(find.textContaining('Retry lookup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test skill 1'), findsOneWidget);
+  });
+
+  testWidgets('Categories expand and show totals for filtered skills', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(const EveCapsuleer());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skills'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 skills · 476,000 SP'), findsOneWidget);
+    expect(find.text('Advanced Weapon Upgrades'), findsNothing);
+    await tester.ensureVisible(find.text('Engineering'));
+    await tester.tap(find.text('Engineering'));
+    await tester.pumpAndSettle();
+    expect(find.text('Advanced Weapon Upgrades'), findsOneWidget);
+    expect(find.text('Power Grid Management'), findsOneWidget);
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'engineering');
+    await tester.pumpAndSettle();
+    expect(find.text('Gunnery'), findsNothing);
+    expect(find.text('Power Grid Management'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '11207');
+    await tester.pumpAndSettle();
+    expect(find.text('1 skill · 468,000 SP'), findsOneWidget);
+    expect(find.text('Power Grid Management'), findsNothing);
+  });
+
+  testWidgets('Search shows counts and levels only on individual skills', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(const EveCapsuleer());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skills'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'GUN');
+    await tester.pumpAndSettle();
+    expect(find.text('Gunnery'), findsNWidgets(2));
+    expect(find.text('Advanced Weapon Upgrades'), findsNothing);
+    expect(find.textContaining('Trained level'), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.text('1 of 3 skills'), findsOneWidget);
+    expect(find.text('Level 5'), findsNothing);
+    expect(
+      tester.widget<SkillLevelBoxes>(find.byType(SkillLevelBoxes).last).level,
+      5,
+    );
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 of 3 skills'), findsOneWidget);
+  });
+
   testWidgets('Demo, five tabs and configured EVE login button', (
     tester,
   ) async {
@@ -72,5 +491,11 @@ void main() {
     expect(find.text('Pilot 1'), findsOneWidget);
     expect(find.text('100 SP'), findsOneWidget);
     expect(find.text('4.82 Billion ISK'), findsNothing);
+    await tap(find.text('Skills'));
+    expect(find.text('Test skill 1'), findsOneWidget);
+    expect(find.textContaining('Active level 1'), findsOneWidget);
+    expect(find.text('Gunnery'), findsNothing);
+    await tap(find.byTooltip('Refresh skills'));
+    expect(find.text('Test skill 1'), findsOneWidget);
   });
 }

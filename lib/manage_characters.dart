@@ -1,4 +1,4 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
 import 'eve_sso.dart' show callback;
@@ -52,9 +52,8 @@ class ManageCharacters extends StatelessWidget {
             )
           else ...[
             const Text(
-              'Sign in once per character. EVE will ask for read-only access to skills.',
+              'Sign in once per character. EVE will ask for read-only access to skills and the training queue.',
             ),
-            const SizedBox(height: 16),
             Center(
               child: TextButton(
                 onPressed: c.busy || !c.ready ? null : c.add,

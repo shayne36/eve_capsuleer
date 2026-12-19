@@ -2,13 +2,35 @@
 
 This standalone Flutter app opens in demo mode until you add a character. The Android sign-in flow uses the system browser, OAuth 2.0 with PKCE, and CCP's ESI skills endpoint. No dedicated server is needed.
 
+## Skills
+
+Expand a category to see its skills and their levels. Search by category, skill name or ID. Category counts and SP totals reflect the selected view and search. New skill IDs without a known group appear under **Other skills**.
+
+- **Trained** shows skills with a trained level or invested SP.
+- **Can train** includes new skills and partially trained skills below level 5 whose prerequisites are met by the pilot's active levels. Skills with reduced active levels are excluded. Skillbooks and clone limits can still affect training.
+- **All skills** includes the published catalog and any additional skills returned for the pilot. Each unfulfilled prerequisite is listed with its required level.
+
+To update the bundled catalog, download CCP's [JSON Lines static data](https://developers.eveonline.com/static-data). Extract `_sde.jsonl`, `groups.jsonl`, `types.jsonl`, `dogmaAttributes.jsonl` and `typeDogma.jsonl` into `build/`, then run `dart tool/update_skill_groups.dart` from the project root.
+
+Each row shows invested SP and flags any difference between trained and active levels. The header shows total and unallocated SP. Demo mode shows a sample of three skills.
+
+Home and Skills share one character skills response. Opening Skills resolves missing names through the public ESI universe names endpoint using only skill IDs. Names stay in memory. If lookup fails, the list shows IDs and **Retry lookup** retries without refreshing the character. The refresh icon reloads character skills.
+
+## Training queue
+
+Each queue entry shows five boxes. Cyan shows completed levels, and an amber outline marks the target. Only the level currently training pulses. With reduced motion enabled it stays highlighted.
+
+Every sign-in requests read-only access to skills and the training queue. The app loads the active pilot's queue automatically at startup, after sign-in, when switching pilots and on refresh. Pilots saved before queue access was granted can still see their skills. Tap **Sign in** on the training card on Home or Skills and select the same pilot to approve queue access once.
+
+On Home or Skills, expand the training card to see upcoming levels and remaining queue time. The progress bar shows elapsed time in the current training interval. Countdowns use the device clock and the latest schedule returned by ESI. Refresh after changing the queue in EVE or when the schedule ends. Entries without a finish time appear as paused or unscheduled.
+
 ## CCP registration reference
 
 This project already includes the public EVE Capsuleer Client ID in lib/eve_sso.dart. You can skip registration and go straight to running the app. Follow these steps only if registering a separate application.
 
 1. Open [My Applications](https://developers.eveonline.com/applications) in a browser and sign in to EVE. Review the developer agreement if prompted.
 2. Choose the option to create a new application. Use **EVE Capsuleer** as the name and describe it as a personal Flutter companion for switching characters and viewing skill points.
-3. If asked for a connection type, choose **Authentication & API Access**. Select only `esi-skills.read_skills.v1`. This allows reading character skills for the Home total. The signed login token already identifies your character. Wallet, assets and the training queue can wait until their screens are ready.
+3. If asked for a connection type, choose **Authentication & API Access**. Select both `esi-skills.read_skills.v1` and `esi-skills.read_skillqueue.v1`.
 4. Paste the exact callback URI below. Keep the spelling and punctuation, with no trailing slash.
 
    ```text
@@ -32,7 +54,7 @@ If the emulator number changes, use `& "$HOME\development\flutter\bin\flutter.ba
 Live testing on the emulator confirmed sign-in, reopening the app with a saved character, switching characters and viewing skill points. Automatic renewal after token expiry still needs a separate check.
 
 - Open **More > Manage Characters**. Tap the EVE login button. Check that the browser is on login.eveonline.com before entering credentials. Cancel once and confirm the existing roster stays intact.
-- Try again, pick a character and approve skills access. Expect the app to reopen. Return to **Home** and compare the character name and total SP with EVE.
+- Try again, pick a character and approve skills and training queue access. Expect the app to reopen. Return to **Home** and compare the character name, total SP and training queue with EVE.
 - Add another character. Use CCP's account switch or sign out in the browser if you need a different account. Each approval covers one character. Tap either name to switch. Signing in again with the same character should update its entry.
 - Close and reopen the installed app and check that the selected character and SP return. Try the refresh icon. Remove a character and confirm the other remains. Removing the last one should restore the demo.
 - Removal forgets a sign-in on this device. To revoke CCP access too, use **Authorized Applications** on the EVE developer site.

@@ -1,9 +1,11 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import 'characters.dart';
 import 'eve_sso.dart';
 import 'manage_characters.dart';
+import 'skills.dart';
+import 'training.dart';
 
 void main() {
   runApp(const EveCapsuleer());
@@ -68,7 +70,11 @@ class _MainScreenState extends State<MainScreen> {
         listenable: characters,
         builder: (context, _) => Dashboard(characters),
       ),
-      const PlaceholderScreen(title: 'Skill Training'),
+      ListenableBuilder(
+        listenable: characters,
+        builder: (context, _) =>
+            SkillsScreen(characters, key: ValueKey(characters.active?.id)),
+      ),
       const PlaceholderScreen(title: 'Wallet and Transactions'),
       const PlaceholderScreen(title: 'Character Assets'),
       MoreScreen(characters),
@@ -142,10 +148,11 @@ class Dashboard extends StatelessWidget {
             title: 'Total Skill Points',
             value: characters.points == null
                 ? 'Unavailable'
-                : '${characters.points} SP',
+                : formatSkillPoints(characters.points!),
             icon: Icons.school,
           ),
           if (characters.error != null) Text(characters.error!),
+          TrainingCard(characters),
         ] else ...[
           const InfoCard(
             title: 'Wallet Balance',
@@ -157,26 +164,7 @@ class Dashboard extends StatelessWidget {
             value: '85,240,182 SP',
             icon: Icons.school,
           ),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Currently Training'),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Advanced Weapon Upgrades V',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  const LinearProgressIndicator(value: 0.68),
-                  const SizedBox(height: 10),
-                  const Text('2 days, 14 hours remaining'),
-                ],
-              ),
-            ),
-          ),
+          TrainingCard(characters),
           const InfoCard(
             title: 'Industry Jobs',
             value: '4 Active Jobs',

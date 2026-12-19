@@ -20,7 +20,7 @@ void main() {
       'name': 'Pilot',
       'aud': ['app', 'EVE Online'],
       'iss': 'https://login.eveonline.com/',
-      'scp': [skillsScope],
+      'scp': [skillsScope, queueScope],
       'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 600,
     };
     sso = EveSso(
@@ -80,12 +80,51 @@ void main() {
         expect(url.path, '/v2/oauth/authorize');
         final p = url.queryParameters;
         expect(p['redirect_uri'], 'eveauth-capsuleer://sso/callback');
-        expect(p['scope'], skillsScope);
+        expect(p['scope'], '$skillsScope $queueScope');
         expect(p['code_challenge_method'], 'S256');
         challenge = p['code_challenge']!;
         return '$callback?code=one&state=${p['state']}';
       },
     );
+  });
+  test(
+    'skills-only tokens can restore an older pilot but cannot complete login',
+    () async {
+      claims['scp'] = skillsScope;
+      await expectLater(
+        sso.login(),
+        throwsA(
+          isA<SignInFailure>().having(
+            (e) => e.message,
+            'message',
+            contains('Training queue access'),
+          ),
+        ),
+      );
+      expect((await sso.refresh(42, 'old')).queueAccess, isFalse);
+    },
+  );
+  test('automatic queue access, authenticated route and ordering', () async {
+    final session = await sso.login();
+    expect(session.queueAccess, isTrue);
+    final esi = Esi(
+      MockClient((request) async {
+        expect(
+          request.url.toString(),
+          'https://esi.evetech.net/characters/42/skillqueue',
+        );
+        expect(request.headers['Authorization'], 'Bearer ${session.access}');
+        return Response('''[
+        {"queue_position":1,"skill_id":11,"finished_level":4},
+        {"queue_position":0,"skill_id":22,"finished_level":2,
+        "start_date":"2026-12-18T10:00:00Z","finish_date":"2026-12-18T12:00:00Z"}
+      ]''', 200);
+      }),
+    );
+    final queue = await esi.queue(session);
+    expect(queue.first.id, 22);
+    expect(queue.first.finish, DateTime.utc(2026, 12, 18, 12));
+    expect(queue.last.finish, isNull);
   });
   test('reject a token signed by an unknown key', () async {
     signer = JsonWebKey.generate('RS256', keyBitLength: 2048);
@@ -102,7 +141,7 @@ void main() {
   });
   test('accept the exact issuer published in CCP discovery', () async {
     claims['iss'] = 'https://login.eveonline.com';
-    claims['scp'] = skillsScope;
+    claims['scp'] = '$skillsScope $queueScope';
     expect((await sso.login()).id, 42);
   });
   test('reject an issuer that only starts with the CCP hostname', () async {
@@ -172,9 +211,32 @@ void main() {
           'https://esi.evetech.net/characters/42/skills',
         );
         expect(r.headers['Authorization'], 'Bearer ${session.access}');
-        return Response('{"total_sp":123}', 200);
+        return Response(
+          '{"total_sp":123,"skills":[{"skill_id":33,"trained_skill_level":2,"active_skill_level":1,"skillpoints_in_skill":123}]}',
+          200,
+        );
       }),
     );
-    expect(await esi.skillPoints(session), 123);
+    final sheet = await esi.skills(session);
+    expect(sheet.total, 123);
+    expect(sheet.unallocated, 0);
+    expect(sheet.skills.single, (id: 33, trained: 2, active: 1, points: 123));
+  });
+
+  test('public name lookup caches skills and sends no credentials', () async {
+    var calls = 0;
+    final esi = Esi(
+      MockClient((request) async {
+        calls++;
+        expect(request.url.path, '/universe/names');
+        expect(request.headers.containsKey('Authorization'), isFalse);
+        expect(request.body, '[33]');
+        return Response('[{"id":33,"name":"Example"}]', 200);
+      }),
+    );
+    const skills = [33];
+    expect((await esi.skillNames(skills))[33], 'Example');
+    await esi.skillNames(skills);
+    expect(calls, 1);
   });
 }

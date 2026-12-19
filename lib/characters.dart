@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -23,7 +23,9 @@ class CharacterRoster extends ChangeNotifier {
   bool busy = false;
   bool ready = false;
   String? error;
-  int? points;
+  SkillSheet? sheet;
+  Future<List<Training>?>? training;
+  int? get points => sheet?.total;
   bool _disposed = false;
 
   @override
@@ -83,7 +85,8 @@ class CharacterRoster extends ChangeNotifier {
     }
     if (entries.firstOrNull?.pilot.id != active?.id) {
       _session = null;
-      points = null;
+      sheet = null;
+      training = null;
     }
     _entries = entries;
   }
@@ -96,9 +99,19 @@ class CharacterRoster extends ChangeNotifier {
     _session = session;
   }
 
-  Future<void> add() => _run(() async {
+  Future<void> add() => _signIn();
+
+  Future<void> reconnect() => _signIn(expected: active);
+
+  Future<void> _signIn({Pilot? expected}) => _run(() async {
     if (!ready || !configured) return;
-    await _remember(await sso.login());
+    final session = await sso.login();
+    if (expected != null && session.id != expected.id) {
+      throw SignInFailure(
+        'Select ${expected.name} in EVE to reconnect this character.',
+      );
+    }
+    await _remember(session);
     await _fetch();
   });
 
@@ -119,7 +132,8 @@ class CharacterRoster extends ChangeNotifier {
   Future<void> reload() => _run(_fetch);
 
   Future<void> _fetch() async {
-    points = null;
+    sheet = null;
+    training = null;
     final entry = _entries.first;
     if (_session == null ||
         !_session!.expiry.isAfter(
@@ -127,11 +141,22 @@ class CharacterRoster extends ChangeNotifier {
         )) {
       await _remember(await sso.refresh(entry.pilot.id, entry.token));
     }
+    final session = _session!;
+    if (session.queueAccess) training = _loadQueue(session);
     try {
-      points = await esi.skillPoints(_session!);
+      sheet = await esi.skills(session);
     } catch (_) {
       _session = null;
       error = 'Could not load skill points. Please retry.';
+    }
+  }
+
+  Future<List<Training>?> _loadQueue(Session session) async {
+    try {
+      return await esi.queue(session);
+    } catch (_) {
+      // A queue outage should leave the character's skill sheet available.
+      return null;
     }
   }
 }

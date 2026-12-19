@@ -9,6 +9,7 @@ import 'package:jose/jose.dart';
 
 const callback = 'eveauth-capsuleer://sso/callback';
 const skillsScope = 'esi-skills.read_skills.v1';
+const queueScope = 'esi-skills.read_skillqueue.v1';
 const _login = 'https://login.eveonline.com';
 const _headers = {'User-Agent': 'EVE Capsuleer/1.0 (Android)'};
 
@@ -23,6 +24,7 @@ typedef Session = ({
   String access,
   String refresh,
   DateTime expiry,
+  bool queueAccess,
 });
 
 String _encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
@@ -61,7 +63,7 @@ class EveSso {
         'response_type': 'code',
         'client_id': clientId,
         'redirect_uri': callback,
-        'scope': skillsScope,
+        'scope': '$skillsScope $queueScope',
         'state': state,
         'code_challenge_method': 'S256',
         'code_challenge': _encode(sha256.convert(ascii.encode(verifier)).bytes),
@@ -92,15 +94,22 @@ class EveSso {
         params['code']?.length != 1 ||
         params['code']!.single.isEmpty) {
       throw const SignInFailure(
-        'EVE did not grant access. Select a character and approve skills access.',
+        'EVE did not grant access. Approve read-only access to skills and the training queue.',
       );
     }
-    return _exchange({
+    final session = await _exchange({
       'grant_type': 'authorization_code',
       'code': params['code']!.single,
       'code_verifier': verifier,
       'redirect_uri': callback,
     });
+    // Older refresh tokens can still restore a pilot while awaiting consent.
+    if (!session.queueAccess) {
+      throw const SignInFailure(
+        'Training queue access was not granted. Check esi-skills.read_skillqueue.v1 in CCP and sign in again.',
+      );
+    }
+    return session;
   }
 
   Future<Session> refresh(int id, String token) async {
@@ -205,8 +214,8 @@ class EveSso {
         'The EVE token is expired or not yet valid. Check the device clock and sign in again.',
       );
     }
-    if (!(scopes == skillsScope ||
-        (scopes is List && scopes.contains(skillsScope)))) {
+    final granted = scopes is String ? scopes.split(' ') : scopes;
+    if (granted is! List || !granted.contains(skillsScope)) {
       throw const SignInFailure(
         'Skills access is missing. Check esi-skills.read_skills.v1 in CCP and sign in again.',
       );
@@ -222,6 +231,7 @@ class EveSso {
       access: access,
       refresh: refresh,
       expiry: claims.expiry!,
+      queueAccess: granted.contains(queueScope),
     );
   }
 
@@ -257,25 +267,93 @@ Map<String, dynamic> _read(http.Response response) {
   return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
 }
 
+typedef Skill = ({int id, int trained, int active, int points});
+typedef SkillSheet = ({int total, int unallocated, List<Skill> skills});
+typedef Training = ({
+  int id,
+  int level,
+  int position,
+  DateTime? start,
+  DateTime? finish,
+});
+
 class Esi {
   Esi(this.client);
   final http.Client client;
 
-  Future<int> skillPoints(Session session) async {
+  static const _esiHeaders = {
+    ..._headers,
+    'X-Compatibility-Date': '2026-12-17',
+  };
+  final _names = <int, String>{};
+
+  Future<Map<int, String>> skillNames(Iterable<int> skillIds) async {
+    final missing = skillIds.toSet().difference(_names.keys.toSet()).toList();
+    for (var start = 0; start < missing.length; start += 1000) {
+      final ids = missing.skip(start).take(1000).toList();
+      final response = await client
+          .post(
+            Uri.https('esi.evetech.net', '/universe/names'),
+            headers: {..._esiHeaders, 'Content-Type': 'application/json'},
+            body: jsonEncode(ids),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) throw StateError('Name lookup failed');
+      for (final row in jsonDecode(utf8.decode(response.bodyBytes)) as List) {
+        _names[row['id'] as int] = row['name'] as String;
+      }
+    }
+    return _names;
+  }
+
+  Future<http.Response> _character(Session session, String resource) {
     final url = Uri.https(
       'esi.evetech.net',
-      '/characters/${session.id}/skills',
+      '/characters/${session.id}/$resource',
     );
-    final response = await client
+    return client
         .get(
           url,
           headers: {
-            ..._headers,
-            'X-Compatibility-Date': '2026-12-17',
+            ..._esiHeaders,
             'Authorization': 'Bearer ${session.access}',
           },
         )
         .timeout(const Duration(seconds: 15));
-    return _read(response)['total_sp'] as int;
+  }
+
+  Future<List<Training>> queue(Session session) async {
+    if (!session.queueAccess) throw StateError('Missing queue access');
+    final response = await _character(session, 'skillqueue');
+    if (response.statusCode != 200) throw StateError('Queue unavailable');
+    DateTime? date(String? value) =>
+        value == null ? null : DateTime.parse(value).toUtc();
+    return <Training>[
+      for (final row in jsonDecode(utf8.decode(response.bodyBytes)) as List)
+        (
+          id: row['skill_id'] as int,
+          level: row['finished_level'] as int,
+          position: row['queue_position'] as int,
+          start: date(row['start_date']),
+          finish: date(row['finish_date']),
+        ),
+    ]..sort((a, b) => a.position.compareTo(b.position));
+  }
+
+  Future<SkillSheet> skills(Session session) async {
+    final data = _read(await _character(session, 'skills'));
+    return (
+      total: data['total_sp'] as int,
+      unallocated: data['unallocated_sp'] as int? ?? 0,
+      skills: [
+        for (final row in data['skills'] as List)
+          (
+            id: row['skill_id'] as int,
+            trained: row['trained_skill_level'] as int,
+            active: row['active_skill_level'] as int,
+            points: row['skillpoints_in_skill'] as int,
+          ),
+      ],
+    );
   }
 }
