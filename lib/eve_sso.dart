@@ -16,6 +16,7 @@ import 'fitting_data.dart';
 import 'industry_data.dart';
 import 'mail_data.dart';
 import 'planetary_data.dart';
+import 'server_status.dart';
 import 'social_data.dart';
 import 'isk.dart';
 
@@ -578,6 +579,11 @@ class Esi {
     ..._headers,
     'X-Compatibility-Date': '2026-12-17',
   };
+  late final server = ServerStatus(
+    client,
+    userAgent: _esiHeaders['User-Agent']!,
+    compatibilityDate: _esiHeaders['X-Compatibility-Date']!,
+  );
   final _names = <int, String>{};
   final _profiles = <int, ({String? birthday, num? security})>{};
   ({String? birthday, num? security})? profileFor(int id) => _profiles[id];

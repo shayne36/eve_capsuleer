@@ -37,6 +37,8 @@ Evanova's drawer lists Characters, Corporations, Fittings, Database, Skills, Rou
 
 Evanova settings include language, EVE time, update frequency, metered network handling, notifications, automatic notification dismissal, drawer behavior and backgrounds. Capsuleer supports queue alerts and widget configuration. More → Settings offers local or EVE time, automatic training queue updates and a Wi-Fi-only option.
 
+Capsuleer shows Tranquility's status and player count on Home. Tap the row or open More → Server status for EVE time, uptime, build and the separate game server, login and ESI reports. This screen works without a pilot.
+
 ## Suggested implementation order
 
 1. Completed character shortcuts and the drawer for existing destinations.
@@ -58,6 +60,8 @@ Evanova settings include language, EVE time, update frequency, metered network h
 17. Verified Routes on the emulator with a live pilot’s reported system. After waypoint authorization, the confirmation dialog offered **Add waypoint** and **Set destination**. Cancel returned to the planned route without sending a command. Automated tests use a mock EVE client for both write actions. The bundled map matched ESI jump counts for Jita to Amarr in all three modes on build 3857798.
 
 18. Checked the jump bridge editor and import preview on the emulator. Automated tests use sample connections for direction handling, duplicate merging, pilot isolation, removal, stargate-only routing and a mock departure-structure waypoint.
+
+19. Verified the live Tranquility count and service reports on the emulator. Automated tests cover VIP access, maintenance, outages, stale counts, retry delays and pausing updates when the screen is hidden.
 
 ## Planned for the next release
 

@@ -7,6 +7,7 @@ import 'cache_widgets.dart';
 import 'corporation_reports.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
+import 'server_panel.dart';
 import 'skill_groups.dart';
 import 'skill_level_boxes.dart';
 import 'training.dart';
@@ -61,7 +62,10 @@ class _HomeTabs extends StatelessWidget {
     }
     final pilots = roster.pilots.toList();
     Widget list(List<Widget> rows) => RefreshIndicator(
-      onRefresh: roster.refreshHome,
+      onRefresh: () {
+        unawaited(roster.esi.server.refresh());
+        return roster.refreshHome();
+      },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: rows,
@@ -82,6 +86,7 @@ class _HomeTabs extends StatelessWidget {
             ],
           ),
         ),
+        ServerPanel(roster.esi.server, compact: true),
         if (roster.busy) const LinearProgressIndicator(minHeight: 2),
         if (roster.error != null)
           Padding(

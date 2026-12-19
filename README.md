@@ -22,6 +22,12 @@ If an older pilot needs access, tap **Authorize with EVE** beside the portrait a
 
 Tap the **Character background** icon beside Refresh on Character details. Choose **Ship illustration** (the default), **Current ship** or **Plain background**. Each pilot's choice is saved separately on this device. Current ship uses the hull type from the last character refresh and loads its standard render from [CCP’s image service](https://developers.eveonline.com/blog/from-image-server-to-a-whole-new-image-service). It falls back to the illustration when ship access or the image is unavailable. Refresh the character after switching ships.
 
+## Server status
+
+Tap **Tranquility** on Home or open **More → Server status**. You can check the player count, VIP access, server uptime, build and current EVE time without signing in. The player count comes from ESI and counts connected characters. The [EVE Online status page](https://status.eveonline.com/) supplies separate reports for the game server, login and ESI.
+
+The app checks about once a minute while Home or Server status is visible. Pull down or tap Refresh to check again. Each source has its own cache lifetime. If the player count cannot be refreshed, Home hides it and the details screen shows the last known count and when it was checked. This history stays in memory only. A failed connection alone does not indicate a server outage.
+
 ## Time display
 
 In **More → Settings**, choose **Local time** (the default) or **EVE time (UTC)**. Both clocks display the current date and time. The choice is saved on this device for all pilots. It applies to training schedules, character updates, the pilot sheet, market orders, contracts, industry jobs, wallet entries, widget sync timestamps and queue warning messages.

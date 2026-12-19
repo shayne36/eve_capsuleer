@@ -12,6 +12,7 @@ import 'skills.dart';
 import 'dashboard.dart';
 import 'item_database.dart';
 import 'routes.dart';
+import 'server_panel.dart';
 import 'wallet.dart';
 import 'assets.dart';
 import 'queue_tools.dart';
@@ -154,9 +155,14 @@ class _MainScreenState extends State<MainScreen> {
                 icon: const Icon(Icons.refresh),
                 onPressed: characters.busy
                     ? null
-                    : characters.ready
-                    ? characters.refreshHome
-                    : characters.load,
+                    : () {
+                        characters.esi.server.refresh();
+                        if (characters.ready) {
+                          characters.refreshHome();
+                        } else {
+                          characters.load();
+                        }
+                      },
               ),
             ),
           ],
@@ -218,6 +224,7 @@ class MoreScreen extends StatelessWidget {
       PilotTool.market.title: PilotTool.market.icon,
       PilotTool.contracts.title: PilotTool.contracts.icon,
       PilotTool.sheet.title: PilotTool.sheet.icon,
+      'Server status': Icons.dns_outlined,
       'Settings': Icons.settings,
     };
 
@@ -229,6 +236,10 @@ class MoreScreen extends StatelessWidget {
           title: Text(item.key),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
+            if (item.key == 'Server status') {
+              openServerStatus(context, characters.esi.server);
+              return;
+            }
             if (item.key == PilotTool.routes.title) {
               openRoutes(context, characters);
               return;
