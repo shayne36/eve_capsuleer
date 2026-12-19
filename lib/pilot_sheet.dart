@@ -276,12 +276,13 @@ class _PilotSheetState extends State<PilotSheet> {
             line(entry.key, '${entry.value}'),
           const Divider(height: 16),
           line('Bonus remaps', a.bonus?.toString() ?? 'Not reported'),
-          if (a.remap != null) line('Last remap', localDateTime(a.remap!)),
+          if (a.remap != null)
+            line('Last remap', TimeMode.of(context).timestamp(a.remap!)),
           if (a.cooldown != null)
             line(
               'Timed remap',
               a.cooldown!.isAfter(DateTime.now())
-                  ? localDateTime(a.cooldown!)
+                  ? TimeMode.of(context).timestamp(a.cooldown!)
                   : 'Available',
             ),
           const SizedBox(height: 6),
@@ -300,14 +301,16 @@ class _PilotSheetState extends State<PilotSheet> {
             child: _FatigueClock(f.expiry),
           ),
           if (f.expiry?.isAfter(DateTime.now()) == true)
-            line('Expires', localDateTime(f.expiry!)),
-          if (f.lastJump != null) line('Last jump', localDateTime(f.lastJump!)),
-          if (f.updated != null) line('Last update', localDateTime(f.updated!)),
+            line('Expires', TimeMode.of(context).timestamp(f.expiry!)),
+          if (f.lastJump != null)
+            line('Last jump', TimeMode.of(context).timestamp(f.lastJump!)),
+          if (f.updated != null)
+            line('Last update', TimeMode.of(context).timestamp(f.updated!)),
         ],
       ),
       permission: PilotAccess.fatigue,
     ),
-    const Text('Dates and times are local.', style: _muted),
+    Text(TimeMode.of(context).label, style: _muted),
   ]);
 
   Widget implantList(List<String> names) => Column(
@@ -343,9 +346,15 @@ class _PilotSheetState extends State<PilotSheet> {
             ),
           ),
           if (sheet.lastMove != null)
-            line('Home changed', localDateTime(sheet.lastMove!)),
+            line(
+              'Home changed',
+              TimeMode.of(context).timestamp(sheet.lastMove!),
+            ),
           if (sheet.lastJump != null)
-            line('Last clone jump', localDateTime(sheet.lastJump!)),
+            line(
+              'Last clone jump',
+              TimeMode.of(context).timestamp(sheet.lastJump!),
+            ),
           const Divider(),
           Padding(
             padding: const EdgeInsets.all(16),

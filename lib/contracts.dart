@@ -285,13 +285,19 @@ class _ContractTile extends StatelessWidget {
             ),
           if (deadline != null)
             Text(
-              '${row.status == 'outstanding' ? 'Expires' : 'Due'} ${localDateTime(deadline)}',
+              '${row.status == 'outstanding' ? 'Expires' : 'Due'} ${TimeMode.of(context).timestamp(deadline)}',
               style: _muted,
             )
           else if (row.completed != null)
-            Text('Completed ${localDateTime(row.completed!)}', style: _muted)
+            Text(
+              'Completed ${TimeMode.of(context).timestamp(row.completed!)}',
+              style: _muted,
+            )
           else
-            Text('Issued ${localDateTime(row.issued)}', style: _muted),
+            Text(
+              'Issued ${TimeMode.of(context).timestamp(row.issued)}',
+              style: _muted,
+            ),
         ],
       ),
       expandedAlignment: Alignment.centerLeft,
@@ -312,10 +318,19 @@ class _ContractTile extends StatelessWidget {
         if (row.days != null && row.days! > 0)
           Text('Days to complete · ${row.days}'),
         if (deadline != null || row.completed != null)
-          Text('Issued ${localDateTime(row.issued)}', style: _muted),
+          Text(
+            'Issued ${TimeMode.of(context).timestamp(row.issued)}',
+            style: _muted,
+          ),
         if (row.accepted != null)
-          Text('Accepted ${localDateTime(row.accepted!)}', style: _muted),
-        Text('Contract #${row.id} · Local time', style: _muted),
+          Text(
+            'Accepted ${TimeMode.of(context).timestamp(row.accepted!)}',
+            style: _muted,
+          ),
+        Text(
+          'Contract #${row.id} · ${TimeMode.of(context).label}',
+          style: _muted,
+        ),
         if (row.type == 'item_exchange' || row.type == 'auction')
           TextButton.icon(
             icon: const Icon(Icons.inventory_2_outlined),

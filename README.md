@@ -14,13 +14,19 @@ Previously saved characters keep their existing access. Use the prompts on indiv
 
 On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts or Industry. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
-Finish times and the last successful skill update use the device's local time. The background is illustrative. The pilot's actual ship and docking status appear when location and ship access is granted.
+The background is illustrative. The pilot's actual ship and docking status appear when location and ship access is granted.
 
 New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** if prompted and approve access for that same pilot. Home shows a station name when available, otherwise the solar system.
 
+## Time display
+
+In **More → Settings**, choose **Local time** (the default) or **EVE time (UTC)**. Both clocks display the current date and time. The choice is saved on this device for all pilots. It applies to training schedules, character updates, the pilot sheet, market orders, contracts, industry jobs, wallet entries, widget sync timestamps and queue warning messages.
+
+Changing the clock also changes which wallet entries fall on each calendar day. Countdown durations and alert delivery times stay the same. Mining keeps the UTC dates supplied by EVE because individual mining times are unavailable.
+
 ## Pilot sheet
 
-Open a saved pilot and tap **Attributes, clones & implants**, or choose **Pilot sheet** in the character menu. The five attributes, bonus remaps and remap dates use the existing skills permission. Pull down on any tab to refresh. Dates use device time.
+Open a saved pilot and tap **Attributes, clones & implants**, or choose **Pilot sheet** in the character menu. The five attributes, bonus remaps and remap dates use the existing skills permission. Pull down on any tab to refresh.
 
 On an older pilot with missing permissions, tap **Choose permissions**, select one or more sections, and authorize the same pilot with EVE. Existing permissions are included.
 
@@ -36,7 +42,7 @@ Expand a jump clone to see its implants. Structure locations use the same option
 
 Open **Market** on a character or **More → Market Orders** for the active pilot. If prompted, tap **Authorize with EVE** and select that pilot.
 
-**Buy** and **Sell** list active orders by earliest expiry in device time. The value at the top adds up each unit price multiplied by the quantity still open. Tap an order for its issue date, order ID and any applicable range, minimum quantity and escrow. Pull down to refresh.
+**Buy** and **Sell** list active orders by earliest expiry. The value at the top adds up each unit price multiplied by the quantity still open. Tap an order for its issue date, order ID and any applicable range, minimum quantity and escrow. Pull down to refresh.
 
 If the pilot placed orders for a corporation, use **Personal** and **Corporation** to view them separately. The corporation view covers only orders placed by this pilot. Private structure names use existing structure access when available. Other locations can show a last known system or an ID.
 
@@ -46,7 +52,7 @@ Open **Contracts** from a character or **More → Contracts** for the active pil
 
 **All** shows contracts the pilot issued, accepted or was assigned. [CCP's character contracts endpoint](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdContracts) includes the last 30 days and older contracts still in progress. **Outstanding** shows offers awaiting acceptance. **Current** shows contracts in progress.
 
-Tap the sort control to order by issue date, earliest deadline, highest reward or highest price. Deadlines use the offer expiry for outstanding contracts and the acceptance date plus the completion period for active deliveries. Dates use device time. Pull down to refresh.
+Tap the sort control to order by issue date, earliest deadline, highest reward or highest price. Deadlines use the offer expiry for outstanding contracts and the acceptance date plus the completion period for active deliveries. Pull down to refresh.
 
 Expand a contract for participants, dates and amounts. For exchanges and auctions, **View items** lists what the issuer offers and requests. Courier contracts show the pickup and delivery locations when available.
 
@@ -54,7 +60,7 @@ Expand a contract for participants, dates and amounts. For exchanges and auction
 
 Open **Industry** on a character or **More → Industry** for the active pilot. If prompted, tap **Authorize with EVE** to add both jobs and mining. Select the pilot named in the header. If the browser lists pilots from a different account, choose **Switch User**. Pull down on either tab to refresh its data.
 
-**Jobs → Open** shows jobs ready for delivery first, then active and paused work. Active jobs show a countdown and progress bar. Refresh at the scheduled end to check delivery status. **History** shows the most recent finished, cancelled and reverted jobs returned by EVE. Expand a job for its facility, blueprint, installation cost and any invention details. Job times use device time.
+**Jobs → Open** shows jobs ready for delivery first, then active and paused work. Active jobs show a countdown and progress bar. Refresh at the scheduled end to check delivery status. **History** shows the most recent finished, cancelled and reverted jobs returned by EVE. Expand a job for its facility, blueprint, installation cost and any invention details.
 
 **Mining** shows the last 30 days from the pilot’s mining ledger. Choose **By day** or **By material** and expand a row for the solar systems and quantities. The totals count units. Dates follow the UTC days reported by EVE.
 
@@ -62,9 +68,9 @@ Open **Industry** on a character or **More → Industry** for the active pilot. 
 
 Choose a character on Home and open **Wallet**. If prompted, tap **Authorize with EVE** and select that same character. The app registration needs `esi-wallet.read_character_wallet.v1` in [CCP My Applications](https://developers.eveonline.com/applications). Pilots who already approved Home details can use Wallet immediately. Wallet access alone also shows the balance on Home and leaves location and ship access optional.
 
-**Journal** lists credits and debits with descriptions and resulting balances when supplied. **Transactions** shows market purchases and sales with quantities, unit prices and signed totals before fees. Times are UTC. Pull down to refresh or tap **Load older entries** at the bottom of a list. Wallet history stays in memory only.
+**Journal** lists credits and debits with descriptions and resulting balances when supplied. **Transactions** shows market purchases and sales with quantities, unit prices and signed totals before fees. Pull down to refresh or tap **Load older entries** at the bottom of a list. Wallet history stays in memory only.
 
-**History** loads the remaining journal pages for the last 30 days and groups activity by UTC day. Tap or drag across the chart to inspect the last reported balance on a given day. Each daily row lists income, spending and the last known balance. Days without entries are omitted. Missing balances have no chart point, and days with missing amounts show a message instead of incomplete totals.
+**History** loads the remaining journal pages for the last 30 days and groups activity by day using your selected clock. Tap or drag across the chart to inspect the last reported balance on a given day. Each daily row lists income, spending and the last known balance. Days without entries are omitted. Missing balances have no chart point, and days with missing amounts show a message instead of incomplete totals.
 
 ## Personal assets
 

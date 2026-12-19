@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'eve_sso.dart';
 import 'isk.dart';
+import 'local_date.dart';
 
 const _cyan = Color(0xff83e7f3);
 const _muted = TextStyle(color: Color(0xffb4c5d9), fontSize: 13);
@@ -36,10 +37,15 @@ class WalletDay {
   }
 }
 
-List<WalletDay> walletDays(Iterable<WalletEntry> entries) {
+List<WalletDay> walletDays(
+  Iterable<WalletEntry> entries, {
+  TimeMode mode = TimeMode.eve,
+}) {
   final byDay = <DateTime, WalletDay>{};
   for (final row in entries) {
-    final time = row.date.toUtc();
+    final time = mode.convert(row.date);
+    // Store the calendar date as a key. UTC midnight keeps days evenly spaced
+    // on the chart across daylight saving changes.
     final day = DateTime.utc(time.year, time.month, time.day);
     byDay.putIfAbsent(day, () => WalletDay(day)).add(row);
   }
@@ -79,7 +85,10 @@ class _WalletHistoryState extends State<WalletHistory> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Last 30 days · UTC', style: _muted),
+              Text(
+                'Last 30 days · ${TimeMode.of(context).label}',
+                style: _muted,
+              ),
               const SizedBox(height: 8),
               Text('Last reported balance · ${_date(focus.date)}'),
               Text(

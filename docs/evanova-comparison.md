@@ -33,7 +33,7 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 
 Evanova's drawer lists Characters, Corporations, Fittings, Database, Skills, Routes, Server, About and Settings. Capsuleer uses a bottom navigation bar with Home, Skills, Wallet, Assets and More. Home already groups pilots by corporation and provides optional role-based reports. Corporation report parity was not verified.
 
-Evanova settings include language, EVE time, update frequency, metered network handling, notifications, automatic notification dismissal, drawer behavior and backgrounds. Capsuleer currently supports queue alerts and widget configuration. Character training dates use local time.
+Evanova settings include language, EVE time, update frequency, metered network handling, notifications, automatic notification dismissal, drawer behavior and backgrounds. Capsuleer supports queue alerts, widget configuration and a device-wide choice of local or EVE time under More → Settings.
 
 ## Suggested implementation order
 
@@ -43,4 +43,4 @@ Evanova settings include language, EVE time, update frequency, metered network h
 4. Added character contracts. On the emulator, a live pilot with no contracts opened all three tabs, changed the sort selection and refreshed. Contracts and Market Orders both reopened without another sign-in. Automated tests cover populated lists, multiple pages, filters, sorting, item details, denied access and pilot switching.
 5. Added Industry. On the emulator, an authorized pilot with no jobs or mining records opened both tabs, switched between views and refreshed. Automated tests cover populated results, job progress, history, multiple mining pages, missing names, denied access and pilot switching.
 6. Added asset categories and wallet history. Verified category browsing with a large live inventory and the empty wallet history view with a live pilot. Automated tests cover multi-page journals, daily totals and chart selection.
-7. Add an EVE time preference. Review the remaining tools individually before estimating them.
+7. Added a saved time preference for app timestamps, wallet history, widget sync times and queue warnings. Mining keeps EVE’s UTC dates. Review remaining tools individually before estimating them.

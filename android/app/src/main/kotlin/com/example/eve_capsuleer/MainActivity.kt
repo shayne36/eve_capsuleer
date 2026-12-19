@@ -15,6 +15,18 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eve_capsuleer/time")
+            .setMethodCallHandler { call, result ->
+                val queue = QueueState(this)
+                when (call.method) {
+                    "get" -> result.success(queue.eveTime)
+                    "set" -> {
+                        queue.eveTime = call.arguments as Boolean
+                        result.success(queue.eveTime)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eve_capsuleer/queue")
             .setMethodCallHandler { call, result ->
                 val queue = QueueState(this)

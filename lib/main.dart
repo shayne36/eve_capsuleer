@@ -10,6 +10,7 @@ import 'dashboard.dart';
 import 'wallet.dart';
 import 'assets.dart';
 import 'queue_tools.dart';
+import 'time_settings.dart';
 
 void main() {
   runApp(const EveCapsuleer());
@@ -32,6 +33,7 @@ class EveCapsuleer extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF0B111B),
         useMaterial3: true,
       ),
+      builder: (context, child) => TimePreferences(child: child!),
       home: const MainScreen(),
     );
   }
@@ -171,26 +173,6 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
-class PlaceholderScreen extends StatelessWidget {
-  final String title;
-
-  const PlaceholderScreen({super.key, required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(title, style: const TextStyle(fontSize: 24)),
-          const SizedBox(height: 12),
-          const Text('Coming soon'),
-        ],
-      ),
-    );
-  }
-}
-
 class MoreScreen extends StatelessWidget {
   const MoreScreen(this.characters, {super.key});
   final CharacterRoster characters;
@@ -250,7 +232,8 @@ class MoreScreen extends StatelessWidget {
                   body: switch (item.key) {
                     'Manage Characters' => ManageCharacters(characters),
                     'Queue alerts & widget' => QueueTools(characters),
-                    _ => PlaceholderScreen(title: item.key),
+                    'Settings' => const TimeSettings(),
+                    _ => throw StateError('Unknown menu item'),
                   },
                 ),
               ),

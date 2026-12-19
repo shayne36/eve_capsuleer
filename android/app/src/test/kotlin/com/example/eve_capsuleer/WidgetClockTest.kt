@@ -8,6 +8,13 @@ class WidgetClockTest {
     private val hour = 3_600_000L
     private val day = 24 * hour
 
+    @Test fun formatsEveTimestampsInUtc() {
+        assertEquals("1970-01-01 00:00 UTC", queueTimestamp(0, true))
+        assertEquals("1970-01-02 01:05 UTC", queueTimestamp(day + hour + 300_000L, true))
+        assertEquals(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+            java.text.DateFormat.SHORT).format(java.util.Date(now)), queueTimestamp(now, false))
+    }
+
     @Test fun stripsWholeDaysFromLauncherTimer() {
         val clock = widgetClock(now + 49 * hour + 123_000, now)
         assertEquals("2d %s", clock.format)

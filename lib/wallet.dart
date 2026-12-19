@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'characters.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
+import 'local_date.dart';
 import 'wallet_history.dart';
 
 class WalletScreen extends StatelessWidget {
@@ -80,6 +81,7 @@ class _HistoryState extends State<_History> {
   _View view = _View.journal;
   final entries = <int, WalletEntry>{};
   List<WalletDay> days = [];
+  TimeMode timeMode = TimeMode.local;
   int historyPage = 0;
   int? next;
   num? balance;
@@ -87,6 +89,17 @@ class _HistoryState extends State<_History> {
   bool balanceLoading = true;
   String? error;
   bool reconnect = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextMode = TimeMode.of(context);
+    if (nextMode == timeMode) return;
+    timeMode = nextMode;
+    if (view == _View.history) {
+      days = walletDays(entries.values, mode: timeMode);
+    }
+  }
 
   @override
   void initState() {
@@ -162,7 +175,7 @@ class _HistoryState extends State<_History> {
     if (!older) entries.clear();
     entries.addAll(pending);
     next = cursor;
-    if (history) days = walletDays(entries.values);
+    if (history) days = walletDays(entries.values, mode: timeMode);
   }
 
   void switchView(_View choice) {
@@ -177,7 +190,9 @@ class _HistoryState extends State<_History> {
         load(older: true, refreshBalance: false);
       } else {
         setState(() {
-          if (choice == _View.history) days = walletDays(entries.values);
+          if (choice == _View.history) {
+            days = walletDays(entries.values, mode: timeMode);
+          }
         });
       }
       return;
@@ -329,7 +344,7 @@ class _HistoryState extends State<_History> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${row.date.toIso8601String().substring(0, 16).replaceFirst('T', ' ')} UTC',
+                  timeMode.timestamp(row.date),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 4),

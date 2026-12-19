@@ -4,6 +4,7 @@ import 'package:eve_capsuleer/characters.dart';
 import 'package:eve_capsuleer/corporation_reports.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
 import 'package:eve_capsuleer/main.dart';
+import 'package:eve_capsuleer/local_date.dart';
 import 'package:eve_capsuleer/wallet.dart';
 import 'package:eve_capsuleer/skills.dart';
 import 'package:eve_capsuleer/skill_level_boxes.dart';
@@ -473,9 +474,12 @@ void main() {
       MaterialApp(home: Scaffold(body: TrainingCard(roster, compact: true))),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Ends ${localSchedule(finish)}'), findsOneWidget);
     expect(
-      find.textContaining('Queue ends ${localSchedule(end)}'),
+      find.text('Ends ${TimeMode.local.schedule(finish)}'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Queue ends ${TimeMode.local.schedule(end)}'),
       findsOneWidget,
     );
     await tester.tap(find.textContaining('Training queue (2)'));

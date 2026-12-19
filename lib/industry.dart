@@ -224,8 +224,8 @@ class _JobsState extends State<_Jobs> {
                               ? 'No past jobs returned.'
                               : 'No open industry jobs.')
                         : (history
-                              ? 'Most recent first · Local time'
-                              : 'Ready jobs first · Local time'),
+                              ? 'Most recent first · ${TimeMode.of(context).label}'
+                              : 'Ready jobs first · ${TimeMode.of(context).label}'),
                     style: _muted,
                   ),
                 );
@@ -259,7 +259,7 @@ class _JobsState extends State<_Jobs> {
                       style: const TextStyle(color: _cyan),
                     ),
                     Text(
-                      '${formatQuantity(job.runs)} ${job.runs == 1 ? "run" : "runs"} · $when ${localDateTime(date)}',
+                      '${formatQuantity(job.runs)} ${job.runs == 1 ? "run" : "runs"} · $when ${TimeMode.of(context).timestamp(date)}',
                       style: _muted,
                     ),
                     if (job.status == 'active' || job.status == 'paused')
@@ -299,7 +299,10 @@ class _JobsState extends State<_Jobs> {
                     ),
                   if (job.licensed != null)
                     Text('Licensed runs · ${formatQuantity(job.licensed!)}'),
-                  Text('Started ${localDateTime(job.start)}', style: _muted),
+                  Text(
+                    'Started ${TimeMode.of(context).timestamp(job.start)}',
+                    style: _muted,
+                  ),
                   Text('Job #${job.id}', style: _muted),
                 ],
               );

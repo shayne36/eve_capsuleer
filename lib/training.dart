@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
 import 'eve_sso.dart';
+import 'local_date.dart';
 import 'skill_level_boxes.dart';
 
 final _demoStart = DateTime.now().toUtc().subtract(const Duration(hours: 132));
@@ -40,27 +41,6 @@ double? trainingProgress(Training item, DateTime now) {
   return (now.difference(start).inMicroseconds /
           finish.difference(start).inMicroseconds)
       .clamp(0.0, 1.0);
-}
-
-String localSchedule(DateTime time) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  final d = time.toLocal();
-  String pad(int value) => value.toString().padLeft(2, '0');
-  return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]} ${pad(d.hour)}:${pad(d.minute)}';
 }
 
 class TrainingCard extends StatelessWidget {
@@ -298,9 +278,9 @@ class _TrainingListState extends State<_TrainingList> {
                 if (finish == null)
                   const Text('Training paused or unscheduled')
                 else if (upcoming)
-                  Text('Starts ${localSchedule(start)}')
+                  Text('Starts ${TimeMode.of(context).schedule(start)}')
                 else
-                  Text('Ends ${localSchedule(finish)}'),
+                  Text('Ends ${TimeMode.of(context).schedule(finish)}'),
                 boxes(first),
               ],
             ),
@@ -316,7 +296,7 @@ class _TrainingListState extends State<_TrainingList> {
             ),
             if (end != null)
               Text(
-                'Queue ends ${localSchedule(end)} (${countdown(end.difference(now))})',
+                'Queue ends ${TimeMode.of(context).schedule(end)} (${countdown(end.difference(now))})',
               )
             else
               const Text('Queue finish time unavailable'),
@@ -335,7 +315,7 @@ class _TrainingListState extends State<_TrainingList> {
                 subtitle: Text(
                   s.finish == null
                       ? 'Unscheduled'
-                      : 'Ends ${localSchedule(s.finish!)}',
+                      : 'Ends ${TimeMode.of(context).schedule(s.finish!)}',
                 ),
               ),
         ],
@@ -354,9 +334,10 @@ class _TrainingListState extends State<_TrainingList> {
             ),
             if (finish == null)
               const Text('Training paused or unscheduled')
-            else if (upcoming)
-              Text('Starts in ${countdown(start.difference(now))}')
-            else ...[
+            else if (upcoming) ...[
+              Text('Starts in ${countdown(start.difference(now))}'),
+              Text(TimeMode.of(context).schedule(start)),
+            ] else ...[
               if (progress != null) ...[
                 const SizedBox(height: 8),
                 LinearProgressIndicator(
@@ -366,6 +347,7 @@ class _TrainingListState extends State<_TrainingList> {
                 const SizedBox(height: 4),
               ],
               Text('${countdown(finish.difference(now))} remaining'),
+              Text('Ends ${TimeMode.of(context).schedule(finish)}'),
             ],
             Text('Training queue (${pending.length})'),
           ],
@@ -374,6 +356,7 @@ class _TrainingListState extends State<_TrainingList> {
           if (end != null)
             ListTile(
               title: const Text('Queue finishes in'),
+              subtitle: Text(TimeMode.of(context).schedule(end)),
               trailing: Text(countdown(end.difference(now))),
             )
           else
@@ -386,7 +369,7 @@ class _TrainingListState extends State<_TrainingList> {
                 subtitle: Text(
                   s.finish == null
                       ? 'Unscheduled'
-                      : 'Finishes in ${countdown(s.finish!.difference(now))}',
+                      : 'Finishes in ${countdown(s.finish!.difference(now))}\n${TimeMode.of(context).schedule(s.finish!)}',
                 ),
               ),
         ],

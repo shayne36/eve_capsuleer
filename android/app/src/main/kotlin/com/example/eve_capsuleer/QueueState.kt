@@ -17,7 +17,10 @@ import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
 import java.text.DateFormat
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 class QueueAlarm : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = QueueState(context).refresh()
@@ -51,7 +54,16 @@ internal fun widgetClock(deadline: Long, now: Long): WidgetClock {
     return WidgetClock(base, format, refreshAt)
 }
 
-// Only schedule data lives here. The widget and alarms never receive EVE credentials.
+internal fun queueTimestamp(millis: Long, eveTime: Boolean): String {
+    val format = if (eveTime) {
+        SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.ROOT).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+    } else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+    return format.format(Date(millis))
+}
+
+// The widget and alarms never receive EVE credentials.
 class QueueState(private val context: Context) {
     private val prefs = context.getSharedPreferences("training", Context.MODE_PRIVATE)
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -61,6 +73,14 @@ class QueueState(private val context: Context) {
     private val ids get() = prefs.getStringSet("pilots", emptySet()).orEmpty()
     private val launch = PendingIntent.getActivity(context, 0,
         Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+
+    var eveTime: Boolean
+        get() = prefs.getBoolean("eveTime", false)
+        set(value) {
+            if (value == eveTime) return
+            prefs.edit().putBoolean("eveTime", value).apply()
+            refresh()
+        }
 
     fun roster(current: List<String>, active: String?) {
         val edit = prefs.edit()
@@ -154,13 +174,13 @@ class QueueState(private val context: Context) {
             if (lead > 0 && last > now) {
                 if (warning > now) next = minOf(next,warning)
                 else if (warning > since) notify(id,2,"$name · Queue ending soon",
-                    "Last scheduled level finishes at ${DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(last))}.")
+                    "Last scheduled level finishes at ${queueTimestamp(last, eveTime)}.")
             }
             edit.putLong("$id.since", now)
             if (!pinned || active != id) continue
             val synced = prefs.getLong("$id.synced",0)
             val stamp = if (synced == 0L) "Open to refresh" else
-                "Synced ${DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(synced))}"
+                "Synced ${queueTimestamp(synced, eveTime)}"
             if (first < 0) {
                 val text = when {
                     synced == 0L -> "Loading training queue"

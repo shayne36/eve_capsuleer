@@ -4,6 +4,7 @@ import 'characters.dart';
 import 'character_navigation.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
+import 'local_date.dart';
 import 'pilot_sheet.dart';
 import 'skill_level_boxes.dart';
 import 'training.dart';
@@ -158,7 +159,7 @@ class CharacterDetails extends StatelessWidget {
                                       if (roster.lastUpdated[pilot.id]
                                           case final updated?)
                                         Text(
-                                          'Last updated ${localSchedule(updated)}',
+                                          'Last updated ${TimeMode.of(context).schedule(updated)}',
                                           style: _secondary,
                                         ),
                                     ],

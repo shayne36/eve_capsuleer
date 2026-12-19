@@ -181,8 +181,8 @@ class _MarketOrdersState extends State<MarketOrders> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const Text(
-                      'Earliest expiry first · Local time',
+                    Text(
+                      'Earliest expiry first · ${TimeMode.of(context).label}',
                       style: _muted,
                     ),
                   ],
@@ -234,7 +234,10 @@ class _OrderTile extends StatelessWidget {
         Text(
           '${formatQuantity(order.remaining)} of ${formatQuantity(order.total)} remaining',
         ),
-        Text('Expires ${localDateTime(order.expires)}', style: _muted),
+        Text(
+          'Expires ${TimeMode.of(context).timestamp(order.expires)}',
+          style: _muted,
+        ),
       ],
     ),
     expandedAlignment: Alignment.centerLeft,
@@ -246,7 +249,10 @@ class _OrderTile extends StatelessWidget {
       if (order.minimum != null)
         Text('Minimum volume · ${formatQuantity(order.minimum!)}'),
       if (order.escrow != null) Text('Escrow · ${formatIsk(order.escrow!)}'),
-      Text('Issued ${localDateTime(order.issued)}', style: _muted),
+      Text(
+        'Issued ${TimeMode.of(context).timestamp(order.issued)}',
+        style: _muted,
+      ),
       Text('Order #${order.id}', style: _muted),
     ],
   );
