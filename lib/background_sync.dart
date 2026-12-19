@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'local_date.dart';
 import 'mail_data.dart';
@@ -20,10 +21,13 @@ Future<Map<String, Object>> queueBatch(
 }) async {
   final planets = <Pilot, PlanetaryReport?>{};
   final mail = <Pilot, MailPage?>{};
-  final rows = await roster.refreshQueues(
-    headless: headless,
-    planetUpdates: planets,
-    mailUpdates: mail,
+  final rows = await withCacheMode(
+    CacheMode.sync,
+    () => roster.refreshQueues(
+      headless: headless,
+      planetUpdates: planets,
+      mailUpdates: mail,
+    ),
   );
   if (rows == null) return {'busy': true};
   for (final pilot in rows.keys) {

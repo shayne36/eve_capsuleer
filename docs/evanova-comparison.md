@@ -11,7 +11,7 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | Tap the financial and skill summary to reach Attributes, Clones and History | A separate row opens Attributes, Clones and Implants. The summary still expands skill statistics | Review History separately |
 | Read jump fatigue, activation time, last jump, five attributes, remap information and implants | The pilot sheet shows fatigue, last jump, attributes, remaps and implants | The fatigue endpoint does not supply a separate jump activation timer |
 | Tap training to reach Training and Skills | Expandable queue and a Skills shortcut, with plans, alerts and a widget | Keep the inline queue and add direct navigation to Skills |
-| Scroll horizontally across character shortcuts | Scrollable shortcuts and a drawer open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail and Fittings. The drawer also links to Characters and Corporations | Add new destinations as they become available |
+| Scroll horizontally across character shortcuts | Scrollable shortcuts and a drawer open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings and Social. The drawer also links to Characters and Corporations | Add new destinations as they become available |
 | Open character settings and background controls | Per-pilot choice of ship illustration, current hull or plain background | Keep the built-in illustration available offline |
 
 ## Character shortcuts
@@ -26,7 +26,7 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | Contracts | All, Outstanding, Current and a sort control | All three filters. Current shows contracts in progress. Sort by issue date, deadline, reward or price. Expand for details and item lists |
 | Industry | Jobs and Mining | Open jobs and history, live countdowns, mining by day or material with solar systems and quantities |
 | Planetary | Colonies and Extractors | Tap a colony to inspect storage, installations, factory recipes and routes. Extractors include resources, countdowns, per-pilot expiry reminders and background updates. |
-| Social | Contacts, Standings and Agents | Missing |
+| Social | Contacts, Standings and Agents | Searchable personal contacts with label and status filters, color-coded NPC standings, and expandable details for agents in the pilot’s standings |
 | Calendar | Calendar with a list control | Missing |
 
 ## App navigation and preferences
@@ -50,6 +50,7 @@ Evanova settings include language, EVE time, update frequency, metered network h
 11. Verified per-building inventories, used and free space, factory inputs and outputs, and routes on live colonies. Tests cover missing volumes, storage totals, refresh, retry and pilot isolation.
 12. Verified EVE Mail on the emulator with a live pilot, including Inbox, Sent and All mail. One unavailable sender still displays as an ID without hiding the other sender names. Automated tests cover folder selection, paging, message display, link confirmation, pilot isolation and alert filtering.
 13. Verified Fittings with a live pilot on the emulator. The list showed ship names and a saved fit showed low, medium and high slots, rigs, drones and cargo. Automated tests use sample fittings to check search, EFT formatting, clipboard import and export, the Android share request, pilot isolation and reconnecting.
+14. Verified Social on the emulator with a live pilot. Contacts and NPC standings showed names and ratings, sorting worked in both directions, and an expanded agent showed level, corporation and location. Automated tests cover labels, paging, failed refresh, retry, partial access and switching pilots.
 
 ## Planned for the next release
 

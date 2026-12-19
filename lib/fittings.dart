@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
+import 'cache_widgets.dart';
 import 'eve_sso.dart';
 import 'fitting_data.dart';
 import 'pilot_access_prompt.dart';
@@ -213,7 +215,7 @@ class _FittingsScreenState extends State<FittingsScreen> {
               ),
               IconButton(
                 tooltip: 'Refresh fittings',
-                onPressed: busy ? null : refresh,
+                onPressed: busy ? null : refreshNow(refresh),
                 icon: const Icon(Icons.refresh),
               ),
             ],
@@ -224,13 +226,13 @@ class _FittingsScreenState extends State<FittingsScreen> {
           ListTile(
             title: Text(error!),
             trailing: TextButton(
-              onPressed: busy ? null : refresh,
+              onPressed: busy ? null : refreshNow(refresh),
               child: const Text('Retry'),
             ),
           ),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: refresh,
+            onRefresh: refreshNow(refresh),
             child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               itemCount: visible.isEmpty ? 1 : visible.length,
@@ -318,7 +320,7 @@ Widget _empty(String text) => Padding(
   child: Text(text, textAlign: TextAlign.center, style: _muted),
 );
 
-Widget _ship(int hull, double size) => Image.network(
+Widget _ship(int hull, double size) => EveImage(
   'https://images.evetech.net/types/$hull/render?size=${size > 60 ? 256 : 128}',
   width: size,
   height: size,

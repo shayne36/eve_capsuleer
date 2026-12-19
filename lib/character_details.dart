@@ -2,6 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'cache_widgets.dart';
 import 'character_navigation.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
@@ -146,7 +147,7 @@ class _CharacterDetailsState extends State<CharacterDetails> {
       builder: (context, snapshot) {
         final type = snapshot.data?.ship?.type;
         if (type == null || details == null) return illustration;
-        return Image.network(
+        return EveImage(
           'https://images.evetech.net/types/$type/render?size=1024',
           fit: BoxFit.contain,
           alignment: Alignment.bottomCenter,
@@ -248,7 +249,7 @@ class _CharacterDetailsState extends State<CharacterDetails> {
                             child: Row(
                               children: [
                                 ClipOval(
-                                  child: Image.network(
+                                  child: EveImage(
                                     'https://images.evetech.net/characters/${pilot.id}/portrait?size=256',
                                     width: 64,
                                     height: 64,

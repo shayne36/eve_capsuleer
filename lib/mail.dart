@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'local_date.dart';
 import 'mail_body.dart';
@@ -104,7 +105,10 @@ class _MailboxState extends State<_Mailbox> {
     try {
       // Start from the newest unfiltered ID, even when viewing an older label.
       final latest = change == true
-          ? (await roster.mailHeaders(pilot)).latest
+          ? (await withCacheMode(
+              CacheMode.sync,
+              () => roster.mailHeaders(pilot),
+            )).latest
           : 0;
       if (!active) return;
       final result = await _channel.invokeMapMethod<String, dynamic>(
@@ -265,7 +269,7 @@ class _MailboxState extends State<_Mailbox> {
               ),
               IconButton(
                 tooltip: 'Refresh mail',
-                onPressed: busy ? null : refresh,
+                onPressed: busy ? null : refreshNow(refresh),
                 icon: const Icon(Icons.refresh),
               ),
             ],
@@ -287,7 +291,7 @@ class _MailboxState extends State<_Mailbox> {
           ),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: refresh,
+            onRefresh: refreshNow(refresh),
             child: ListView.builder(
               controller: scroll,
               physics: const AlwaysScrollableScrollPhysics(),

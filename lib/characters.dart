@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'contract.dart';
+import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'fitting_data.dart';
 import 'industry_data.dart';
 import 'mail_data.dart';
 import 'planetary_data.dart';
+import 'social_data.dart';
 
 typedef Pilot = ({int id, String name});
 typedef Implant = ({int type, String name});
@@ -30,7 +32,7 @@ typedef PilotSummary = ({
   Future<HomeDetails>? details,
 });
 
-// The first entry is the active character. Only refresh tokens go to disk.
+// The first entry is the active character. Access tokens stay in memory.
 class CharacterRoster extends ChangeNotifier {
   CharacterRoster(this.sso, this.esi);
   final EveSso sso;
@@ -96,8 +98,123 @@ class CharacterRoster extends ChangeNotifier {
           ];
         }
         ready = true;
-        if (!queuesOnly && active != null) await _fetchAll();
+        if (!queuesOnly && active != null) {
+          await _preview();
+          await _fetchAll();
+        }
       });
+
+  // A saved permission list only enables local reads. Offline sessions never
+  // contain a bearer or refresh token, or authorize corporation reports.
+  String get _permissionKey => 'access/${sso.clientId}';
+  Future<void> _accept(Session session) async {
+    _sessions[session.id] = session;
+    final cache = esi.cache;
+    if (cache == null) return;
+    cache.disconnected(session.id, false);
+    final grants = Uint8List.fromList(
+      utf8.encode(
+        jsonEncode([
+          if (session.homeAccess) 'home',
+          if (session.queueAccess) 'queue',
+          if (session.walletAccess) 'wallet',
+          if (session.assetsAccess) 'assets',
+          if (session.structuresAccess) 'structures',
+          for (final access in session.pilotAccess) access.scope,
+        ]),
+      ),
+    );
+    final prior = await cache.read(session.id, _permissionKey);
+    final then = cache.clock().add(const Duration(days: 30));
+    await cache.write(
+      session.id,
+      _permissionKey,
+      'Pilot access',
+      prior,
+      grants,
+      expires: then,
+      server: then,
+    );
+  }
+
+  Future<Session?> _local(Pilot pilot) async {
+    final cache = esi.cache;
+    if (cache == null) return null;
+    try {
+      final row = await cache.read(pilot.id, _permissionKey);
+      if ((row['expires'] as int? ?? 0) <=
+          cache.clock().millisecondsSinceEpoch) {
+        return null;
+      }
+      final grants = (jsonDecode(utf8.decode(row['data'] as Uint8List)) as List)
+          .toSet();
+      return (
+        id: pilot.id,
+        name: pilot.name,
+        access: '',
+        refresh: '',
+        expiry: DateTime.fromMillisecondsSinceEpoch(0),
+        queueAccess: grants.contains('queue'),
+        homeAccess: grants.contains('home'),
+        walletAccess: grants.contains('wallet'),
+        assetsAccess: grants.contains('assets'),
+        structuresAccess: grants.contains('structures'),
+        pilotAccess: {
+          for (final a in PilotAccess.values)
+            if (grants.contains(a.scope)) a,
+        },
+        reports: <CorpReport>{},
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _preview() async {
+    if (esi.cache == null) return;
+    await withCacheMode(
+      CacheMode.preview,
+      () => Future.wait(
+        pilots.map((pilot) async {
+          final session = await _local(pilot);
+          if (session == null || _disposed) return;
+          _sessions[pilot.id] = session;
+          final summary = _summarize(session);
+          if (pilot == active) {
+            training = summary.queue;
+            sheet = await summary.sheet;
+          }
+        }),
+      ),
+    );
+    if (!_disposed && summaries.isNotEmpty) notifyListeners();
+  }
+
+  Future<void> clearCache() async {
+    if (busy) return;
+    await esi.cache?.clear();
+    esi.clearMemory();
+    _knownSystems.clear();
+    planetReports.clear();
+    for (final session
+        in _sessions.values.where((s) => s.access.isEmpty).toList()) {
+      _forget(session.id);
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  void _forget(int id) {
+    _sessions.remove(id);
+    summaries.remove(id);
+    planetReports.remove(id);
+    jumpFatigue.remove(id);
+    _knownSystems.remove(id);
+    lastUpdated.remove(id);
+    if (id == active?.id) {
+      sheet = null;
+      training = null;
+    }
+  }
 
   Future<void> _save(List<({Pilot pilot, String token})> entries) async {
     if (entries.isEmpty) {
@@ -131,7 +248,7 @@ class CharacterRoster extends ChangeNotifier {
       (pilot: (id: session.id, name: session.name), token: session.refresh),
       ..._entries.where((e) => e.pilot.id != session.id),
     ]);
-    _sessions[session.id] = session;
+    await _accept(session);
   }
 
   Future<void> add() => _signIn();
@@ -206,6 +323,29 @@ class CharacterRoster extends ChangeNotifier {
 
   Future<void> connectIndustry(Pilot pilot) =>
       _signIn(expected: pilot, pilotAccess: PilotAccess.industry);
+
+  Future<void> connectSocial(Pilot pilot) =>
+      _signIn(expected: pilot, pilotAccess: PilotAccess.social);
+
+  Future<SocialReport> social(Pilot pilot, PilotAccess access) async {
+    void check() {
+      if (_disposed || active?.id != pilot.id || !canRead(pilot, access)) {
+        throw const SignInFailure(
+          'Sign in to view this pilot’s social records.',
+        );
+      }
+    }
+
+    check();
+    final session = await _validSession(pilot);
+    final result = await switch (access) {
+      PilotAccess.contacts => esi.contacts(session),
+      PilotAccess.standings => esi.standings(session),
+      _ => throw ArgumentError.value(access),
+    };
+    check();
+    return result;
+  }
 
   final planetReports = <int, PlanetaryReport>{};
 
@@ -544,12 +684,13 @@ class CharacterRoster extends ChangeNotifier {
     if (cached == null || busy) {
       throw const SignInFailure('Pilot unavailable. Please retry.');
     }
+    if (cached.access.isEmpty) return cached;
     if (!cached.expiry.isAfter(
       DateTime.now().add(const Duration(minutes: 1)),
     )) {
       await _run(() async {
         final entry = _entries.firstWhere((e) => e.pilot.id == pilot.id);
-        await _renewSaved(await sso.refresh(pilot.id, entry.token));
+        await _savedSession(entry);
       });
       if (error != null) throw SignInFailure(error!);
     }
@@ -608,7 +749,7 @@ class CharacterRoster extends ChangeNotifier {
         else
           row,
     ]);
-    _sessions[session.id] = session;
+    await _accept(session);
   }
 
   Future<void> select(int id) => _run(() async {
@@ -622,12 +763,14 @@ class CharacterRoster extends ChangeNotifier {
   Future<void> remove(int id) => _run(() async {
     final wasActive = id == active?.id;
     await _save(_entries.where((e) => e.pilot.id != id).toList());
+    await esi.cache?.discard(id);
     _knownSystems.remove(id);
     if (wasActive && active != null) await _fetch();
   });
 
-  Future<void> reload() => _run(_fetch);
-  Future<void> refreshHome() => _run(_fetchAll);
+  Future<void> reload() => withCacheMode(CacheMode.refresh, () => _run(_fetch));
+  Future<void> refreshHome() =>
+      withCacheMode(CacheMode.refresh, () => _run(_fetchAll));
 
   // Serialize token rotations with sign-in, selection and removal. The worker
   // publishes this batch itself, so skip the normal queue listener during it.
@@ -683,7 +826,7 @@ class CharacterRoster extends ChangeNotifier {
             results[(id: id, name: session.name)] = rows;
             if (headless) continue;
             // Only timestamp a skill sheet when we actually replace it.
-            if (fresh != null) lastUpdated[id] = DateTime.now();
+            if (fresh != null) lastUpdated[id] = _sheetTime(id);
             final queue = Future<List<Training>?>.value(rows);
             final old = summaries[id];
             summaries[id] = (
@@ -715,9 +858,21 @@ class CharacterRoster extends ChangeNotifier {
         cached.expiry.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
       return cached;
     }
-    final session = await sso.refresh(id, entry.token);
-    await _renewSaved(session);
-    return session;
+    try {
+      final session = await sso.refresh(id, entry.token);
+      await _renewSaved(session);
+      return session;
+    } on EveUnavailable {
+      if (cacheMode == CacheMode.sync) rethrow;
+      final local = await _local(entry.pilot);
+      if (local == null) rethrow;
+      esi.cache!.disconnected(id, true);
+      return _sessions[id] = local;
+    } on SignInFailure {
+      _forget(id);
+      await esi.cache?.discard(id);
+      rethrow;
+    }
   }
 
   Future<void> _fetchAll() async {
@@ -762,7 +917,7 @@ class CharacterRoster extends ChangeNotifier {
     try {
       final sheet = await esi.skills(session);
       if (_sessions[session.id] == session) {
-        lastUpdated[session.id] = DateTime.now();
+        lastUpdated[session.id] = _sheetTime(session.id);
       }
       return sheet;
     } catch (_) {
@@ -770,17 +925,19 @@ class CharacterRoster extends ChangeNotifier {
     }
   }
 
+  DateTime _sheetTime(int id) =>
+      esi.cache?.saved[(pilot: id, key: 'skills')] ?? DateTime.now();
+
   Future<void> _fetch() async {
-    sheet = null;
-    training = null;
     final entry = _entries.first;
-    summaries.remove(entry.pilot.id);
     final session = await _savedSession(entry);
     final summary = _summarize(session);
     training = summary.queue;
     sheet = await summary.sheet;
     if (sheet == null) {
-      _sessions.remove(session.id);
+      if (session.access.isNotEmpty && esi.cache == null) {
+        _sessions.remove(session.id);
+      }
       error = 'Could not load skill points. Please retry.';
     }
   }

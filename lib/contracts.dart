@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'contract.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
@@ -102,7 +103,10 @@ class _ContractsScreenState extends State<ContractsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(error!),
-            TextButton(onPressed: refresh, child: const Text('Retry')),
+            TextButton(
+              onPressed: refreshNow(refresh),
+              child: const Text('Retry'),
+            ),
           ],
         ),
       );
@@ -129,7 +133,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
             ListTile(
               title: const Text('Refresh failed. Showing previous contracts.'),
               trailing: TextButton(
-                onPressed: refresh,
+                onPressed: refreshNow(refresh),
                 child: const Text('Retry'),
               ),
             ),
@@ -192,7 +196,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
         ),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: refresh,
+            onRefresh: refreshNow(refresh),
             child: ListView.builder(
               key: PageStorageKey(filter),
               physics: const AlwaysScrollableScrollPhysics(),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'colony_details.dart';
 import 'eve_sso.dart';
 import 'local_date.dart';
@@ -125,7 +126,11 @@ class _PlanetsState extends State<_Planets> {
     });
     try {
       final data = await roster.planetary(pilot);
-      if (mounted) await alerts('planetSync', data: data);
+      if (mounted &&
+          roster.esi.cache?.staleCategory(pilot.id, 'Planetary Industry') !=
+              true) {
+        await alerts('planetSync', data: data);
+      }
     } on SignInFailure catch (failure) {
       error = failure.message;
       reconnect = true;
@@ -168,7 +173,7 @@ class _PlanetsState extends State<_Planets> {
         data?.colonies.where((c) => c.extractors == null).length ?? 0;
     final busy = loading || roster.busy || saving;
     Widget list(String key, List<Widget> items) => RefreshIndicator(
-      onRefresh: refresh,
+      onRefresh: refreshNow(refresh),
       child: ListView(
         key: PageStorageKey(key),
         physics: const AlwaysScrollableScrollPhysics(),
@@ -216,7 +221,7 @@ class _PlanetsState extends State<_Planets> {
                         },
                 ),
                 IconButton(
-                  onPressed: busy ? null : refresh,
+                  onPressed: busy ? null : refreshNow(refresh),
                   tooltip: 'Refresh colonies',
                   icon: const Icon(Icons.refresh),
                 ),
@@ -231,7 +236,7 @@ class _PlanetsState extends State<_Planets> {
                     'Layout unavailable for $missing ${missing == 1 ? "colony" : "colonies"}.',
               ),
               trailing: TextButton(
-                onPressed: busy ? null : refresh,
+                onPressed: busy ? null : refreshNow(refresh),
                 child: const Text('Retry'),
               ),
             ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
 import 'local_date.dart';
@@ -209,7 +210,7 @@ class _HistoryState extends State<_History> {
     final disabled = loading || widget.roster.busy;
     return RefreshIndicator(
       onRefresh: () async {
-        if (!disabled) await load();
+        if (!disabled) await refreshNow(load)();
       },
       child: ListView.builder(
         key: ValueKey(view),
@@ -233,7 +234,7 @@ class _HistoryState extends State<_History> {
                       ),
                       IconButton(
                         tooltip: 'Refresh wallet',
-                        onPressed: disabled ? null : () => load(),
+                        onPressed: disabled ? null : refreshNow(load),
                         icon: const Icon(Icons.refresh),
                       ),
                     ],
@@ -311,7 +312,7 @@ class _HistoryState extends State<_History> {
                         child: const Text('Reconnect'),
                       ),
                     TextButton(
-                      onPressed: disabled ? null : () => load(),
+                      onPressed: disabled ? null : refreshNow(load),
                       child: const Text('Retry'),
                     ),
                   ] else if (rows.isEmpty)

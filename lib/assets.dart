@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'asset_categories.dart';
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
 
@@ -228,6 +229,15 @@ class AssetsScreen extends StatelessWidget {
   }
 }
 
+typedef _Prepared = ({
+  int pilot,
+  bool structures,
+  List<InventoryGroup> groups,
+  Set<int> unavailable,
+  Set<int> fallbacks,
+  DateTime saved,
+});
+
 class _Inventory extends StatefulWidget {
   const _Inventory(this.roster, this.pilot, {super.key});
   final CharacterRoster roster;
@@ -414,6 +424,10 @@ class _InventoryState extends State<_Inventory> {
         } else {
           resolved[group.id] = label;
         }
+      } on CacheMiss {
+        // A restricted structure may never have had a name saved. Continue
+        // with later cached stations, then try the public systems directory.
+        unavailable.add(group.id);
       } catch (_) {
         lookupFailed = true;
         break;
@@ -471,8 +485,31 @@ class _InventoryState extends State<_Inventory> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || started || widget.roster.busy) return;
       started = true;
-      load();
+      restoreOrLoad();
     });
+  }
+
+  Future<void> restoreOrLoad() async {
+    final cache = widget.roster.esi.cache;
+    final prepared = cache?.preparedInventory;
+    if (cache != null &&
+        prepared is _Prepared &&
+        prepared.pilot == widget.pilot.id &&
+        prepared.structures == widget.roster.hasStructures(widget.pilot)) {
+      groups = prepared.groups;
+      unavailable.addAll(prepared.unavailable);
+      systemFallbacks.addAll(prepared.fallbacks);
+      hasNumberedLocations = groups.any((g) => g.structure);
+      if (groups.length == 1) expanded.add(groups.single.id);
+      await filter(requestedQuery);
+      if (!mounted) return;
+      if (cache.clock().difference(prepared.saved) < const Duration(hours: 1) &&
+          !cache.stale(widget.pilot.id, 'assets')) {
+        setState(() => loading = false);
+        return;
+      }
+    }
+    await load();
   }
 
   Future<void> load() async {
@@ -528,6 +565,22 @@ class _InventoryState extends State<_Inventory> {
       await resolveLocations(updated);
       if (!mounted) return;
       groups = updated;
+      final cache = widget.roster.esi.cache;
+      final saved = cache?.saved[(pilot: widget.pilot.id, key: 'assets')];
+      if (cache != null &&
+          saved != null &&
+          !missingNames &&
+          !lookupFailed &&
+          widget.roster.active?.id == widget.pilot.id) {
+        cache.preparedInventory = (
+          pilot: widget.pilot.id,
+          structures: widget.roster.hasStructures(widget.pilot),
+          groups: groups,
+          unavailable: unavailable.toSet(),
+          fallbacks: systemFallbacks.toSet(),
+          saved: saved,
+        );
+      }
       expanded.retainAll(groups.map((g) => g.id).toSet());
       if (groups.length == 1) expanded.add(groups.single.id);
       debounce?.cancel();
@@ -589,7 +642,7 @@ class _InventoryState extends State<_Inventory> {
                   ),
                   IconButton(
                     tooltip: 'Refresh assets',
-                    onPressed: disabled ? null : load,
+                    onPressed: disabled ? null : refreshNow(load),
                     icon: const Icon(Icons.refresh),
                   ),
                 ],
@@ -614,7 +667,7 @@ class _InventoryState extends State<_Inventory> {
         Expanded(
           child: RefreshIndicator(
             onRefresh: () async {
-              if (!disabled) await load();
+              if (!disabled) await refreshNow(load)();
             },
             child: ListView.builder(
               controller: scroll,

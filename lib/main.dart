@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import 'characters.dart';
+import 'eve_cache.dart';
+import 'cache_widgets.dart';
 import 'background_sync.dart';
 import 'character_navigation.dart';
 import 'eve_sso.dart';
@@ -21,7 +23,10 @@ void main() {
 Future<void> backgroundSync() async {
   WidgetsFlutterBinding.ensureInitialized();
   final client = http.Client();
-  final roster = CharacterRoster(EveSso(client), Esi(client));
+  final roster = CharacterRoster(
+    EveSso(client),
+    Esi(client, cache: EveCache.device),
+  );
   try {
     await runWorker(roster);
   } finally {
@@ -47,7 +52,7 @@ class EveCapsuleer extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF0B111B),
         useMaterial3: true,
       ),
-      builder: (context, child) => TimePreferences(child: child!),
+      builder: (context, child) => TimePreferences(child: CacheStatus(child!)),
       home: const MainScreen(),
     );
   }
@@ -71,7 +76,8 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     characters =
-        widget.characters ?? CharacterRoster(EveSso(client), Esi(client));
+        widget.characters ??
+        CharacterRoster(EveSso(client), Esi(client, cache: EveCache.device));
     characters.addListener(_syncQueue);
     attachSync(characters, published);
   }
@@ -201,6 +207,7 @@ class MoreScreen extends StatelessWidget {
       'Queue alerts & widget': Icons.notifications,
       PilotTool.mail.title: PilotTool.mail.icon,
       PilotTool.fittings.title: PilotTool.fittings.icon,
+      PilotTool.social.title: PilotTool.social.icon,
       PilotTool.industry.title: PilotTool.industry.icon,
       PilotTool.planetary.title: PilotTool.planetary.icon,
       PilotTool.market.title: PilotTool.market.icon,
@@ -212,6 +219,7 @@ class MoreScreen extends StatelessWidget {
     return ListView(
       children: items.entries.map((item) {
         return ListTile(
+          minTileHeight: 52,
           leading: Icon(item.value),
           title: Text(item.key),
           trailing: const Icon(Icons.chevron_right),
@@ -219,6 +227,7 @@ class MoreScreen extends StatelessWidget {
             for (final tool in [
               PilotTool.mail,
               PilotTool.fittings,
+              PilotTool.social,
               PilotTool.industry,
               PilotTool.planetary,
               PilotTool.market,
@@ -254,7 +263,7 @@ class MoreScreen extends StatelessWidget {
                   body: switch (item.key) {
                     'Manage Characters' => ManageCharacters(characters),
                     'Queue alerts & widget' => QueueTools(characters),
-                    'Settings' => const TimeSettings(),
+                    'Settings' => TimeSettings(roster: characters),
                     _ => throw StateError('Unknown menu item'),
                   },
                 ),

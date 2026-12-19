@@ -4,7 +4,7 @@ This standalone Flutter app opens in demo mode until you add a character. The An
 
 ## Adding a character
 
-Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 20 supported permissions in one sign-in. Capsuleer only reads EVE data. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
+Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 22 supported permissions in one sign-in. Capsuleer only reads EVE data. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
 
 Previously saved characters keep their existing access. Use the prompts on individual screens to add missing permissions, or sign in through **Manage Characters** with the same character to request all permissions together.
 
@@ -12,7 +12,7 @@ Previously saved characters keep their existing access. Use the prompts on indiv
 
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
-On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail or Fittings. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings or Social. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
 New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** or **Location & ship** on Home and approve access for that same pilot. Home shows the dock name when available, otherwise the solar system. Home and Character details show the ship’s custom name and hull type.
 
@@ -79,7 +79,7 @@ Tap any planet in **Colonies** to open two views. The planet and solar system st
 - **Storage** shows total capacity and a separate breakdown for each storage facility, launchpad and command center. Each row shows the quantity and volume of the item. Used volume is the sum of each quantity multiplied by the item’s unit volume. The app shows unavailable usage when contents or unit volumes are missing.
 - **Installations** lists all buildings, including processors and extractor control units. Expand a building to see its inventory, routes and production cycle when available. Items held in a processor appear here and do not count toward storage usage. Numbers beside identical building names distinguish them within the colony.
 
-Building capacities, item volumes and production schematics come from CCP’s public static data. They load when you open the planet. The app keeps the private colony layout and item quantities in memory.
+Building capacities, item volumes and production schematics come from CCP’s public static data. They load when you open the planet. The app caches each downloaded layout and its contents for that pilot.
 
 **Extractors** shows active programs in order of expiry, followed by expired programs and extractors without a scheduled end. The remaining time updates every second. Resource, head count, cycle duration and units per cycle appear when available. Pull down or tap Refresh after restarting programs in EVE.
 
@@ -105,11 +105,21 @@ Open **More → Fittings** or tap **Fittings** on the character page.
 
 Local fits use secure storage on the device, separately for each character. They remain available if you remove and later reconnect that character. Use the trash icon and confirm to remove a local copy. The app never writes to the character’s fittings in EVE.
 
+## Social
+
+Open **More → Social** or tap **Social** on a character page. Existing pilots can add both read-only permissions by selecting the same character in EVE. New sign-ins include them automatically.
+
+- **Contacts** shows the pilot’s personal ratings, contact types, labels and any watched or blocked flags reported by EVE. Search by name, ID or label. Filter by contact type, watched or blocked status, or a label.
+- **Standings** shows the standings that factions, NPC corporations and agents have toward the pilot. Select a type to narrow the list. Positive standings are green with a plus sign, negative standings are red with a minus sign, and neutral standings are gray.
+- **Agents** lists agents with a standing toward this pilot. Expand one to look up its corporation, location, level, division and locator status where available. The app requests public NPC data from CCP only when you open an agent.
+
+Use the sort menu for name, highest standing or lowest standing. Tap Refresh or pull down to update. Standings and Agents share a single report. If a name cannot be resolved, the ID remains visible. Capsuleer caches social reports for the pilot and makes no edits in EVE.
+
 ## Personal wallet
 
 Choose a character on Home and open **Wallet**. If prompted, tap **Authorize with EVE** and select that same character. The app registration needs `esi-wallet.read_character_wallet.v1` in [CCP My Applications](https://developers.eveonline.com/applications). Pilots who already approved Home details can use Wallet immediately. Wallet access alone also shows the balance on Home and leaves location and ship access optional.
 
-**Journal** lists credits and debits with descriptions and resulting balances when supplied. **Transactions** shows market purchases and sales with quantities, unit prices and signed totals before fees. Pull down to refresh or tap **Load older entries** at the bottom of a list. Wallet history stays in memory only.
+**Journal** lists credits and debits with descriptions and resulting balances when supplied. **Transactions** shows market purchases and sales with quantities, unit prices and signed totals before fees. Pull down to refresh or tap **Load older entries** at the bottom of a list. Downloaded wallet pages are cached for that pilot.
 
 **History** loads the remaining journal pages for the last 30 days and groups activity by day using your selected clock. Tap or drag across the chart to inspect the last reported balance on a given day. Each daily row lists income, spending and the last known balance. Days without entries are omitted. Missing balances have no chart point, and days with missing amounts show a message instead of incomplete totals.
 
@@ -121,9 +131,9 @@ Choose **Locations** or **Categories** to browse the same inventory without relo
 
 Categories come from a bundled index of CCP item types. New or unknown types appear under **Uncategorized**. To regenerate the index, extract `_sde.jsonl`, `categories.jsonl`, `groups.jsonl` and `types.jsonl` from [CCP's JSON Lines static data](https://developers.eveonline.com/static-data) into `build/` and run `dart tool/update_asset_categories.dart`.
 
-For numbered locations, enable `esi-universe.read_structures.v1` in [CCP My Applications](https://developers.eveonline.com/applications). In **Assets**, tap **Resolve locations** and authorize the same pilot. The app checks each unresolved location against EVE's structure endpoint. The permission lets the app request names but does not change the pilot's access to a structure. Inaccessible or missing structures keep their IDs. Structure names are kept in the current pilot's inventory view, separate from public names.
+For numbered locations, enable `esi-universe.read_structures.v1` in [CCP My Applications](https://developers.eveonline.com/applications). In **Assets**, tap **Resolve locations** and authorize the same pilot. The app checks each unresolved location against EVE's structure endpoint. The permission lets the app request names but does not change the pilot's access to a structure. Inaccessible or missing structures keep their IDs. Structure names are cached separately for each pilot.
 
-On each load and refresh, Assets checks every unresolved structure for a **last known system**. This includes new locations, pilots without structure permissions and locations skipped when EVE interrupts lookups. For authorized pilots, the app first checks systems EVE returned to that pilot during this session. For missing matches it downloads the [EVE Ref public structures directory](https://docs.everef.net/datasets/structures) and matches IDs locally. It sends no pilot credentials or inventory IDs to EVE Ref. The public directory is cached in memory for six hours. Historical matches do not confirm current access. Search by system name or location ID. Unmatched locations keep their numeric ID.
+On each load and refresh, Assets checks every unresolved structure for a **last known system**. This includes new locations, pilots without structure permissions and locations skipped when EVE interrupts lookups. For authorized pilots, the app first checks systems EVE returned to that pilot during this session. For missing matches it downloads the [EVE Ref public structures directory](https://docs.everef.net/datasets/structures) and matches IDs locally. It sends no pilot credentials or inventory IDs to EVE Ref. The public directory is cached for six hours. Historical matches do not confirm current access. Search by system name or location ID. Unmatched locations keep their numeric ID.
 
 For large inventories, Assets shows page progress and groups stacks in the background. Search waits briefly for typing to pause. Leaving the tab stops further inventory page requests after the current page finishes.
 
@@ -153,7 +163,7 @@ To update the bundled catalog, download CCP's [JSON Lines static data](https://d
 
 Each row shows invested SP and flags any difference between trained and active levels. The header shows total and unallocated SP. Demo mode shows a sample of three skills.
 
-Home and Skills share one character skills response. Opening Skills resolves missing names through the public ESI universe names endpoint using only skill IDs. Names stay in memory. If lookup fails, the list shows IDs and **Retry lookup** retries without refreshing the character. The refresh icon reloads character skills.
+Home and Skills share one character skills response. Opening Skills resolves missing names through the public ESI universe names endpoint using only skill IDs. Public names are cached on the device. If lookup fails, the list shows IDs and **Retry lookup** retries without refreshing the character. The refresh icon reloads character skills.
 
 ## Skill plans
 
@@ -178,6 +188,25 @@ Use **Add widget** or the launcher's Widgets menu. Long-press the placed widget 
 The widget follows the active pilot. The countdown shows days followed by hours, minutes and seconds. For example, `2d 1:03:45` means two days, one hour, three minutes and 45 seconds. Android ticks the clock locally. The progress bar refreshes when the widget updates. Tapping the widget opens EVE Capsuleer.
 
 The app saves the pilot name, skill titles and schedule in Android app storage for these features. Only the app handles EVE credentials. Switching pilots keeps the other pilot's scheduled alerts. Removing a sign-in clears its alerts and schedule.
+
+### Cache management
+
+**More → Settings → Cache management** shows downloaded data size and the most recent save in each category across all pilots. Use the refresh icon to update these totals. **Clear cache** removes saved copies and cached images. It preserves sign-ins, plans, imported fittings, preferences, widget schedules and alerts. Data already open may remain visible until you leave the screen. Open the relevant screen online to populate the cache again.
+
+Home can display data from a previous launch while it renews sign-ins. If a connection fails, a banner identifies offline or older data. Refresh Home after reconnecting. Offline access depends on what each pilot previously downloaded and a saved permissions record valid for up to 30 days. Android may reclaim cache space. Mail bodies, role-restricted corporation reports and sign-in credentials are excluded from this database.
+
+The Android app uses SQLite in its cache directory. Private responses are separated by pilot and encrypted with an Android Keystore key. Removing a pilot removes that pilot’s private cache. The database limits saved payloads to 128 MiB total and 64 MiB per response. Images and public reference data can be shared. Asset pages replace the previous inventory together after a successful download. The most recently grouped inventory can also be reused from memory.
+
+| Data | Normal reuse interval |
+| --- | --- |
+| Character details, skills and queue | 5 minutes |
+| Wallet, mail headers, market, contracts, fittings and industry | 15 minutes |
+| Planetary Industry | 30 minutes |
+| Assets and Social | 1 hour |
+| Public structure directory | 6 hours |
+| Names, structure lookups, static data and images | 7 days |
+
+These intervals apply when opening a screen. A manual refresh checks earlier when EVE’s cache headers allow it. The background job below continues to use its own schedule. Failed background requests do not publish expired cache entries as new alert schedules.
 
 ### Background sync
 
@@ -213,6 +242,8 @@ This project already includes the public EVE Capsuleer Client ID in lib/eve_sso.
    esi-planets.manage_planets.v1
    esi-mail.read_mail.v1
    esi-fittings.read_fittings.v1
+   esi-characters.read_contacts.v1
+   esi-characters.read_standings.v1
    esi-corporations.read_corporation_membership.v1
    esi-wallet.read_corporation_wallets.v1
    esi-corporations.read_divisions.v1

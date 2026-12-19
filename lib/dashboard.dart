@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'cache_widgets.dart';
 import 'corporation_reports.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
@@ -228,7 +229,7 @@ class _Portrait extends StatelessWidget {
           dimension: corporation ? 44 : 62,
           child: id == null
               ? fallback
-              : Image.network(
+              : EveImage(
                   'https://images.evetech.net/$path?size=128',
                   fit: BoxFit.cover,
                   excludeFromSemantics: true,

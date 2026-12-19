@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
 import 'local_date.dart';
@@ -102,7 +103,10 @@ class _MarketOrdersState extends State<MarketOrders> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(error!),
-            TextButton(onPressed: refresh, child: const Text('Retry')),
+            TextButton(
+              onPressed: refreshNow(refresh),
+              child: const Text('Retry'),
+            ),
           ],
         ),
       );
@@ -151,7 +155,7 @@ class _MarketOrdersState extends State<MarketOrders> {
   Widget orderList(List<MarketOrder> list, String side) {
     final value = list.fold<num>(0, (sum, o) => sum + o.price * o.remaining);
     return RefreshIndicator(
-      onRefresh: refresh,
+      onRefresh: refreshNow(refresh),
       child: ListView.builder(
         key: PageStorageKey('$corporation-$side'),
         physics: const AlwaysScrollableScrollPhysics(),

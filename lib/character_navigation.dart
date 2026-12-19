@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'assets.dart';
 import 'characters.dart';
+import 'cache_widgets.dart';
 import 'contracts.dart';
 import 'fittings.dart';
 import 'industry.dart';
@@ -11,6 +12,7 @@ import 'planetary.dart';
 import 'queue_tools.dart';
 import 'pilot_sheet.dart';
 import 'skills.dart';
+import 'social.dart';
 import 'training.dart';
 import 'wallet.dart';
 
@@ -29,7 +31,8 @@ enum PilotTool {
   industry('Industry', Icons.factory_outlined),
   planetary('Planetary', Icons.public, title: 'Planetary Industry'),
   mail('Mail', Icons.mail_outline, title: 'EVE Mail'),
-  fittings('Fittings', Icons.build_outlined);
+  fittings('Fittings', Icons.build_outlined),
+  social('Social', Icons.groups_outlined);
 
   const PilotTool(this.label, this.icon, {String? title})
     : title = title ?? label;
@@ -82,6 +85,11 @@ enum PilotTool {
                 return switch (this) {
                   assets => AssetsScreen(roster),
                   mail => MailScreen(roster, pilot, key: ValueKey(pilot.id)),
+                  social => SocialScreen(
+                    roster,
+                    pilot,
+                    key: ValueKey(pilot.id),
+                  ),
                   fittings => FittingsScreen(
                     roster,
                     pilot,
@@ -221,7 +229,7 @@ class PilotDrawer extends StatelessWidget {
               vertical: 12,
             ),
             leading: ClipOval(
-              child: Image.network(
+              child: EveImage(
                 'https://images.evetech.net/characters/${pilot.id}/portrait?size=128',
                 width: 50,
                 height: 50,

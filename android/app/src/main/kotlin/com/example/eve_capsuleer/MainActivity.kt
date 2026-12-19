@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        EveCache.attach(applicationContext, flutterEngine)
         syncChannel = QueueSyncJob.attach(applicationContext, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eve_capsuleer/fittings")
             .setMethodCallHandler { call, result ->

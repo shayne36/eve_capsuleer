@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'local_date.dart';
+import 'characters.dart';
+import 'cache_widgets.dart';
 import 'background_sync.dart';
 
 class TimePreferences extends StatefulWidget {
@@ -62,7 +64,8 @@ class _TimePreferencesState extends State<TimePreferences> {
 }
 
 class TimeSettings extends StatefulWidget {
-  const TimeSettings({super.key});
+  const TimeSettings({this.roster, super.key});
+  final CharacterRoster? roster;
   @override
   State<TimeSettings> createState() => _TimeSettingsState();
 }
@@ -187,6 +190,7 @@ class _TimeSettingsState extends State<TimeSettings> {
             style: TextStyle(color: Color(0xffb4c5d9)),
           ),
           const SyncSettings(),
+          if (widget.roster?.esi.cache != null) CacheSettings(widget.roster!),
         ],
       ),
     );

@@ -1,22 +1,26 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:jose/jose.dart';
 
 import 'contract.dart';
+import 'eve_cache.dart';
 import 'fitting_data.dart';
 import 'industry_data.dart';
 import 'mail_data.dart';
 import 'planetary_data.dart';
+import 'social_data.dart';
 import 'isk.dart';
 
 const callback = 'eveauth-capsuleer://sso/callback';
 const newPilotNotice =
-    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail, fittings and corporation reports. Your corporation roles determine which reports you can view.';
+    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail, fittings, contacts, standings and corporation reports. Your corporation roles determine which reports you can view.';
 const skillsScope = 'esi-skills.read_skills.v1';
 const queueScope = 'esi-skills.read_skillqueue.v1';
 
@@ -30,10 +34,13 @@ enum PilotAccess {
   mining('Mining ledger', 'esi-industry.read_character_mining.v1'),
   planets('Planetary Industry', 'esi-planets.manage_planets.v1'),
   mail('EVE Mail', 'esi-mail.read_mail.v1'),
-  fittings('Fittings', 'esi-fittings.read_fittings.v1');
+  fittings('Fittings', 'esi-fittings.read_fittings.v1'),
+  contacts('Contacts and labels', 'esi-characters.read_contacts.v1'),
+  standings('NPC standings', 'esi-characters.read_standings.v1');
 
   static const sheet = {fatigue, clones, implants};
   static const industry = {jobs, mining};
+  static const social = {contacts, standings};
 
   const PilotAccess(this.label, this.scope);
   final String label, scope;
@@ -77,6 +84,10 @@ const _headers = {'User-Agent': 'EVE Capsuleer/1.0 (Android)'};
 // Only these locally written messages can be shown to the player.
 class SignInFailure extends FormatException {
   const SignInFailure(super.message);
+}
+
+class EveUnavailable extends SignInFailure {
+  const EveUnavailable(super.message);
 }
 
 typedef Session = ({
@@ -374,9 +385,12 @@ class EveSso {
     try {
       response = await send().timeout(const Duration(seconds: 20));
     } on Exception {
-      throw SignInFailure(
+      throw EveUnavailable(
         '$step could not reach EVE. Check your connection and retry.',
       );
+    }
+    if (response.statusCode >= 500 || response.statusCode == 429) {
+      throw EveUnavailable('$step is temporarily unavailable. Please retry.');
     }
     if (response.statusCode != 200) {
       throw SignInFailure(
@@ -491,6 +505,30 @@ typedef Asset = ({
 
 enum WalletFeed { journal, transactions }
 
+List<Asset> _parseAssets(List<dynamic> pages) {
+  final items = <int, Asset>{};
+  for (final page in pages) {
+    for (final r in page as List) {
+      final id = r['item_id'] as int;
+      items[id] = (
+        id: id,
+        type: r['type_id'] as int,
+        quantity: r['quantity'] as int,
+        location: r['location_id'] as int,
+        kind: r['location_type'] as String,
+        flag: r['location_flag'] as String,
+        copy: r['is_blueprint_copy'] == true,
+      );
+    }
+  }
+  return items.values.toList();
+}
+
+List<Asset> _decodeInventory(Uint8List bytes) =>
+    _parseAssets(jsonDecode(utf8.decode(bytes)) as List);
+
+class _InventoryCancelled implements Exception {}
+
 typedef WalletEntry = ({
   int id,
   DateTime date,
@@ -506,8 +544,32 @@ class _UnknownName extends StateError {
 }
 
 class Esi {
-  Esi(this.client);
+  Esi(this.client, {this.cache});
   final http.Client client;
+  final EveCache? cache;
+
+  Future<http.Response> _cached(
+    int pilot,
+    String key,
+    Future<http.Response> Function() fetch, {
+    bool only = false,
+  }) {
+    if (cache != null) return cache!.request(pilot, key, fetch, only: only);
+    if (only || cacheMode == CacheMode.preview) throw const CacheMiss();
+    return fetch();
+  }
+
+  void clearMemory() {
+    _names.clear();
+    _missingNames.clear();
+    _profiles.clear();
+    _divisionNames.clear();
+    _planetNames.clear();
+    _planetTypes.clear();
+    _schematics.clear();
+    _publicSystems.clear();
+    _directoryExpiry = null;
+  }
 
   static const _esiHeaders = {
     ..._headers,
@@ -519,9 +581,13 @@ class Esi {
 
   Future<Corporation?> corporation(int pilot) async {
     Future<Map<String, dynamic>> get(String path) async => _read(
-      await client
-          .get(Uri.https('esi.evetech.net', path), headers: _esiHeaders)
-          .timeout(const Duration(seconds: 12)),
+      await _cached(
+        0,
+        'profile$path',
+        () => client
+            .get(Uri.https('esi.evetech.net', path), headers: _esiHeaders)
+            .timeout(const Duration(seconds: 12)),
+      ),
     );
     try {
       final character = await get('/characters/$pilot');
@@ -569,6 +635,7 @@ class Esi {
     if (!session.reports.contains(report)) {
       throw const SignInFailure('Sign in to authorize this report.');
     }
+    if (session.access.isEmpty) throw const CacheMiss();
     final response = await client
         .get(
           Uri.https('esi.evetech.net', '/corporations/$id/${report.path}'),
@@ -733,15 +800,20 @@ class Esi {
     if (!session.structuresAccess) {
       throw const SignInFailure('Authorize structure access first.');
     }
-    final response = await client
-        .get(
-          Uri.https('esi.evetech.net', '/universe/structures/$id'),
-          headers: {
-            ..._esiHeaders,
-            'Authorization': 'Bearer ${session.access}',
-          },
-        )
-        .timeout(const Duration(seconds: 15));
+    final response = await _cached(
+      session.id,
+      'structure/$id',
+      () => client
+          .get(
+            Uri.https('esi.evetech.net', '/universe/structures/$id'),
+            headers: {
+              ..._esiHeaders,
+              'Authorization': 'Bearer ${session.access}',
+            },
+          )
+          .timeout(const Duration(seconds: 15)),
+      only: session.access.isEmpty,
+    );
     final remaining = int.tryParse(
       response.headers['x-esi-error-limit-remain'] ?? '',
     );
@@ -767,12 +839,19 @@ class Esi {
     if (_directoryExpiry?.isAfter(DateTime.now()) == true) {
       return _publicSystems;
     }
-    final response = await client
-        .get(
-          Uri.https('data.everef.net', '/structures/structures-latest.v2.json'),
-          headers: _headers,
-        )
-        .timeout(const Duration(seconds: 15));
+    final response = await _cached(
+      0,
+      'directory',
+      () => client
+          .get(
+            Uri.https(
+              'data.everef.net',
+              '/structures/structures-latest.v2.json',
+            ),
+            headers: _headers,
+          )
+          .timeout(const Duration(seconds: 15)),
+    );
     if (response.statusCode != 200) {
       throw StateError('Structure directory unavailable');
     }
@@ -798,30 +877,51 @@ class Esi {
     if (!session.assetsAccess) {
       throw const SignInFailure('Authorize this pilot to view assets.');
     }
-    final items = <int, Asset>{};
-    var pages = 1;
-    for (var page = 1; page <= pages; page++) {
-      final response = await _character(session, 'assets', {'page': '$page'});
+    // Publish a single validated snapshot, never a mix of old and new pages.
+    List<Asset>? downloaded;
+    Future<List<Asset>> parse(Uint8List bytes) async => bytes.length > 100000
+        ? compute(_decodeInventory, bytes, debugLabel: 'Decode inventory')
+        : _decodeInventory(bytes);
+    Future<http.Response> download() async {
+      final bytes = BytesBuilder(copy: false)..addByte(91);
+      var pages = 1;
+      Map<String, String> headers = {};
+      for (var page = 1; page <= pages; page++) {
+        final response = await _character(session, 'assets', {'page': '$page'});
+        if (response.statusCode != 200) return response;
+        if (page == 1) {
+          pages = _pages(response);
+          headers = response.headers;
+        } else {
+          bytes.addByte(44);
+        }
+        if (onPage?.call(page, pages) == false) throw _InventoryCancelled();
+        bytes.add(response.bodyBytes);
+      }
+      bytes.addByte(93);
+      final body = bytes.takeBytes();
+      downloaded = await parse(body);
+      return http.Response.bytes(body, 200, headers: headers);
+    }
+
+    try {
+      final response =
+          await (cache?.request(
+                session.id,
+                'assets',
+                download,
+                only: session.access.isEmpty,
+                binary: true,
+              ) ??
+              download());
       if (response.statusCode == 401 || response.statusCode == 403) {
         throw const SignInFailure('Reconnect this pilot to view assets.');
       }
       if (response.statusCode != 200) throw StateError('Inventory unavailable');
-      if (page == 1) pages = _pages(response);
-      if (onPage?.call(page, pages) == false) return const [];
-      for (final r in jsonDecode(utf8.decode(response.bodyBytes)) as List) {
-        final id = r['item_id'] as int;
-        items[id] = (
-          id: id,
-          type: r['type_id'] as int,
-          quantity: r['quantity'] as int,
-          location: r['location_id'] as int,
-          kind: r['location_type'] as String,
-          flag: r['location_flag'] as String,
-          copy: r['is_blueprint_copy'] == true,
-        );
-      }
+      return downloaded ?? await parse(response.bodyBytes);
+    } on _InventoryCancelled {
+      return const [];
     }
-    return items.values.toList();
   }
 
   Future<HomeDetails> homeDetails(Session session) async {
@@ -870,16 +970,26 @@ class Esi {
   }
 
   Future<Map<int, String>> skillNames(Iterable<int> skillIds) async {
-    final missing = skillIds.toSet().difference(_names.keys.toSet()).toList();
+    final missing = skillIds.toSet().toList();
+    if (cache != null) {
+      missing.sort();
+    } else {
+      missing.removeWhere(_names.containsKey);
+    }
     for (var start = 0; start < missing.length; start += 1000) {
       final ids = missing.skip(start).take(1000).toList();
-      final response = await client
-          .post(
-            Uri.https('esi.evetech.net', '/universe/names'),
-            headers: {..._esiHeaders, 'Content-Type': 'application/json'},
-            body: jsonEncode(ids),
-          )
-          .timeout(const Duration(seconds: 15));
+      if (ids.every(_names.containsKey)) continue;
+      final response = await _cached(
+        0,
+        'names/${EveCache.hash(ids.join(","))}',
+        () => client
+            .post(
+              Uri.https('esi.evetech.net', '/universe/names'),
+              headers: {..._esiHeaders, 'Content-Type': 'application/json'},
+              body: jsonEncode(ids),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
       if (response.statusCode == 404) throw _UnknownName();
       if (response.statusCode != 200) throw StateError('Name lookup failed');
       for (final row in jsonDecode(utf8.decode(response.bodyBytes)) as List) {
@@ -899,7 +1009,7 @@ class Esi {
       '/characters/${session.id}/$resource',
       query,
     );
-    return client
+    Future<http.Response> send() => client
         .get(
           url,
           headers: {
@@ -908,6 +1018,15 @@ class Esi {
           },
         )
         .timeout(const Duration(seconds: 15));
+    // Bodies are only fetched on an explicit open. Assets commit as one unit.
+    if (resource == 'assets' || RegExp(r'^mail/\d+$').hasMatch(resource)) {
+      if (session.access.isEmpty || cacheMode == CacheMode.preview) {
+        throw const CacheMiss();
+      }
+      return send();
+    }
+    final key = url.query.isEmpty ? resource : '$resource?${url.query}';
+    return _cached(session.id, key, send, only: session.access.isEmpty);
   }
 
   Future<http.Response> _pilotResponse(
@@ -936,6 +1055,95 @@ class Esi {
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
+  Future<SocialReport> contacts(Session session) async {
+    final entries = <int, SocialEntry>{};
+    var pages = 1;
+    for (var page = 1; page <= pages; page++) {
+      final response = await _pilotResponse(
+        session,
+        'contacts',
+        PilotAccess.contacts,
+        {'page': page.toString()},
+      );
+      if (page == 1) pages = _pages(response);
+      for (final row in jsonDecode(utf8.decode(response.bodyBytes)) as List) {
+        final entry = SocialEntry.contact(row);
+        entries[entry.id] = entry;
+      }
+    }
+    final labels = <int, String>{};
+    var labelsFailed = false;
+    if (entries.values.any((entry) => entry.labels.isNotEmpty)) {
+      try {
+        final data = await _pilotData(
+          session,
+          'contacts/labels',
+          PilotAccess.contacts,
+        ) as List;
+        for (final label in data) {
+          labels[label['label_id'] as int] = label['label_name'] as String;
+        }
+      } on SignInFailure {
+        rethrow;
+      } catch (_) {
+        labelsFailed = true;
+      }
+    }
+    return SocialReport(
+      entries.values.toList(),
+      await availableNames(entries.keys.toSet()),
+      labels: labels,
+      labelsFailed: labelsFailed,
+    );
+  }
+
+  Future<SocialReport> standings(Session session) async {
+    final data =
+        await _pilotData(session, 'standings', PilotAccess.standings) as List;
+    final rows = [for (final row in data) SocialEntry.standing(row)];
+    return SocialReport(
+      rows,
+      await availableNames({for (final row in rows) row.id}),
+    );
+  }
+
+  // Only request public NPC records when an agent is expanded.
+  final _divisionNames = <int, String>{};
+  Future<AgentInfo> agentInfo(int id) async {
+    final npc = await _staticRecord('npcCharacters', id);
+    final info = npc['agent'] as Map?;
+    final corporation = npc['corporationID'] as int?;
+    final location = npc['locationID'] as int?;
+    final division = info?['divisionID'] as int?;
+    Future<String?> divisionName() async {
+      if (division == null) return null;
+      if (_divisionNames[division] case final name?) return name;
+      try {
+        final record = await _staticRecord('npcCorporationDivisions', division);
+        return _divisionNames[division] = record['name']['en'] as String;
+      } catch (_) {
+        return 'Division #$division';
+      }
+    }
+
+    final (names, department) = await (
+      availableNames({?corporation, ?location}),
+      divisionName(),
+    ).wait;
+    return (
+      name: npc['name']?['en'] as String?,
+      corporation: corporation == null
+          ? null
+          : names[corporation] ?? 'Corporation #$corporation',
+      location: location == null
+          ? null
+          : names[location] ?? 'Location #$location',
+      division: department,
+      level: info?['level'] as int?,
+      locator: info?['isLocator'] as bool?,
+    );
+  }
+
   Future<List<ShipFit>> fittings(Session session) async {
     final rows =
         await _pilotData(session, 'fittings', PilotAccess.fittings) as List;
@@ -946,7 +1154,7 @@ class Esi {
 
   Future<Map<int, String>> availableNames(Set<int> ids) async {
     // A single unavailable ID can cause a 404 for an entire name batch.
-    // Split only those batches and bound the work for old mail or fittings.
+    // Split only those batches and bound the work for large lists.
     var budget = 15;
     final found = <int, String>{};
     Future<void> resolve(List<int> batch) async {
@@ -1089,12 +1297,16 @@ class Esi {
   final _schematics = <int, Schematic>{};
 
   Future<Map<String, dynamic>> _staticRecord(String table, int id) async {
-    final response = await client
-        .get(
-          Uri.https('sde.evetech.net', '/tranquility/latest/$table/$id.json'),
-          headers: _headers,
-        )
-        .timeout(const Duration(seconds: 12));
+    final response = await _cached(
+      0,
+      'static/$table/$id',
+      () => client
+          .get(
+            Uri.https('sde.evetech.net', '/tranquility/latest/$table/$id.json'),
+            headers: _headers,
+          )
+          .timeout(const Duration(seconds: 12)),
+    );
     return _read(response);
   }
 

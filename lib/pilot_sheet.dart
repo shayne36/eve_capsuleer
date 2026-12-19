@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'local_date.dart';
 import 'training.dart';
@@ -226,7 +227,7 @@ class _PilotSheetState extends State<PilotSheet> {
                   return ListTile(
                     title: Text('$title unavailable'),
                     trailing: TextButton(
-                      onPressed: busy ? null : () => reload(),
+                      onPressed: busy ? null : refreshNow(reload),
                       child: const Text('Retry'),
                     ),
                   );
@@ -257,7 +258,7 @@ class _PilotSheetState extends State<PilotSheet> {
   );
 
   Widget list(List<Widget> children) => RefreshIndicator(
-    onRefresh: reload,
+    onRefresh: refreshNow(reload),
     child: ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(12),

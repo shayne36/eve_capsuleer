@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
 import 'local_date.dart';
@@ -107,7 +108,9 @@ class _ColonyDetailsState extends State<ColonyDetails> {
             actions: [
               IconButton(
                 tooltip: 'Refresh planet',
-                onPressed: refreshing || widget.roster.busy ? null : refresh,
+                onPressed: refreshing || widget.roster.busy
+                    ? null
+                    : refreshNow(refresh),
                 icon: const Icon(Icons.refresh),
               ),
             ],
@@ -142,7 +145,7 @@ class _ColonyDetailsState extends State<ColonyDetails> {
                                 const LinearProgressIndicator()
                               else
                                 TextButton(
-                                  onPressed: refresh,
+                                  onPressed: refreshNow(refresh),
                                   child: const Text('Retry'),
                                 ),
                             ],
@@ -173,7 +176,7 @@ class _ColonyDetailsState extends State<ColonyDetails> {
                               });
                             Widget page(String key, List<Widget> children) =>
                                 RefreshIndicator(
-                                  onRefresh: refresh,
+                                  onRefresh: refreshNow(refresh),
                                   child: ListView(
                                     key: PageStorageKey(key),
                                     physics:
@@ -199,7 +202,9 @@ class _ColonyDetailsState extends State<ColonyDetails> {
                                           : 'Some types or schematics are unavailable.',
                                     ),
                                     trailing: TextButton(
-                                      onPressed: refreshing ? null : refresh,
+                                      onPressed: refreshing
+                                          ? null
+                                          : refreshNow(refresh),
                                       child: const Text('Retry'),
                                     ),
                                   ),

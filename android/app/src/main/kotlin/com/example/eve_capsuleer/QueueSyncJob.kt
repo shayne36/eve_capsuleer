@@ -163,6 +163,7 @@ class QueueSyncJob : JobService() {
         loader.startInitialization(applicationContext)
         loader.ensureInitializationComplete(applicationContext, null)
         val engine = FlutterEngine(applicationContext)
+        EveCache.attach(applicationContext, engine)
         worker = engine
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, reply ->
             if (call.method == "complete") {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
+import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'industry_data.dart';
 import 'isk.dart';
@@ -157,14 +158,14 @@ class _ReportState<T> extends State<_Report<T>>
           ListTile(
             title: Text(error!),
             trailing: TextButton(
-              onPressed: refresh,
+              onPressed: refreshNow(refresh),
               child: const Text('Retry'),
             ),
           ),
         if (result != null)
           Expanded(
             child: RefreshIndicator(
-              onRefresh: refresh,
+              onRefresh: refreshNow(refresh),
               child: widget.content(result),
             ),
           ),

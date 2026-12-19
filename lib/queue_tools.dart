@@ -47,6 +47,7 @@ Future<void> syncQueueTools(
         final future = pending[pilot];
         if (future == null || published?[pilot.id] == future) return;
         final rows = await future;
+        if (roster.esi.cache?.stale(pilot.id, 'skillqueue') == true) return;
         // Ignore requests superseded by a refresh, removal or pilot switch.
         if (rows == null ||
             request(pilot) != future ||
