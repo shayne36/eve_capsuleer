@@ -4,6 +4,7 @@ import 'characters.dart';
 import 'character_navigation.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
+import 'pilot_sheet.dart';
 import 'skill_level_boxes.dart';
 import 'training.dart';
 
@@ -243,6 +244,27 @@ class CharacterDetails extends StatelessWidget {
                                 ],
                               );
                             },
+                          ),
+                        ),
+                        _Strip(
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.badge_outlined,
+                              color: _accent,
+                            ),
+                            title: const Text('Attributes, clones & implants'),
+                            subtitle: roster.canRead(pilot, PilotAccess.fatigue)
+                                ? FatigueSummary(roster.jumpFatigue[pilot.id])
+                                : null,
+                            trailing: const Icon(Icons.arrow_forward, size: 20),
+                            onTap: roster.busy
+                                ? null
+                                : () => PilotTool.sheet.open(
+                                    context,
+                                    roster,
+                                    pilot,
+                                  ),
                           ),
                         ),
                         if (roster.active?.id == pilot.id)

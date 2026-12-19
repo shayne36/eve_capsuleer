@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import 'characters.dart';
+import 'character_navigation.dart';
 import 'eve_sso.dart';
 import 'manage_characters.dart';
 import 'skills.dart';
@@ -201,9 +202,9 @@ class MoreScreen extends StatelessWidget {
       'Skill plans': Icons.playlist_add_check,
       'Queue alerts & widget': Icons.notifications,
       'Industry': Icons.factory,
-      'Market Orders': Icons.show_chart,
-      'Contracts': Icons.description,
-      'Clones and Implants': Icons.memory,
+      PilotTool.market.title: PilotTool.market.icon,
+      PilotTool.contracts.title: PilotTool.contracts.icon,
+      PilotTool.sheet.title: PilotTool.sheet.icon,
       'Settings': Icons.settings,
     };
 
@@ -214,6 +215,28 @@ class MoreScreen extends StatelessWidget {
           title: Text(item.key),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
+            for (final tool in [
+              PilotTool.market,
+              PilotTool.sheet,
+              PilotTool.contracts,
+            ]) {
+              if (item.key != tool.title) continue;
+              final pilot = characters.active;
+              if (characters.busy || pilot == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      characters.busy
+                          ? 'Wait for the character refresh to finish.'
+                          : 'Select a character on Home first.',
+                    ),
+                  ),
+                );
+              } else {
+                tool.open(context, characters, pilot);
+              }
+              return;
+            }
             if (item.key == 'Skill plans') {
               openPlans(context, characters);
               return;

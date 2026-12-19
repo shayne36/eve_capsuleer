@@ -6,11 +6,43 @@ This standalone Flutter app opens in demo mode until you add a character. The An
 
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
-On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Plans or Alerts. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market or Contracts. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
 Finish times and the last successful skill update use the device's local time. The background is illustrative. The pilot's actual ship and docking status appear when location and ship access is granted.
 
 To include balances, location and ship type, enable `esi-wallet.read_character_wallet.v1`, `esi-location.read_location.v1` and `esi-location.read_ship_type.v1` alongside the two skills permissions in [CCP My Applications](https://developers.eveonline.com/applications). Tap **Wallet, location & ship** on a pilot and approve access for that same pilot. These additional permissions are not required for ordinary sign-in. Home shows a station name when available, otherwise the solar system.
+
+## Pilot sheet
+
+Open a saved pilot and tap **Attributes, clones & implants**, or choose **Pilot sheet** in the character menu. The five attributes, bonus remaps and remap dates use the existing skills permission. Pull down on any tab to refresh. Dates use device time.
+
+To add private details, enable the desired permissions in [CCP My Applications](https://developers.eveonline.com/applications). Tap **Choose permissions**, select one or more sections, and authorize the same pilot with EVE. Existing permissions are included.
+
+| Section | Read-only permission | What appears |
+| --- | --- | --- |
+| Jump fatigue | `esi-characters.read_fatigue.v1` | Current fatigue countdown, expiry and last jump when available |
+| Clones | `esi-clones.read_clones.v1` | Home station, clone jump and home change dates, jump clone locations and installed implants |
+| Implants | `esi-clones.read_implants.v1` | Implants in the active body |
+
+Expand a jump clone to see its implants. Structure locations use the same optional private names and public last-known systems as Assets. The active pilot's fatigue also appears on Character Details. An unavailable section can be retried independently of its authorization.
+
+## Market orders
+
+Open **Market** on a character or **More → Market Orders** for the active pilot. Enable `esi-markets.read_character_orders.v1` in [CCP My Applications](https://developers.eveonline.com/applications), tap **Authorize with EVE** and select that pilot. This read-only permission is independent of the pilot sheet.
+
+**Buy** and **Sell** list active orders by earliest expiry in device time. The value at the top adds up each unit price multiplied by the quantity still open. Tap an order for its issue date, order ID and any applicable range, minimum quantity and escrow. Pull down to refresh.
+
+If the pilot placed orders for a corporation, use **Personal** and **Corporation** to view them separately. The corporation view covers only orders placed by this pilot. Private structure names use existing structure access when available. Other locations can show a last known system or an ID.
+
+## Contracts
+
+Enable `esi-contracts.read_character_contracts.v1` in [CCP My Applications](https://developers.eveonline.com/applications). Open **Contracts** from a character or **More → Contracts** for the active pilot. Tap **Authorize with EVE** and select the same pilot. Access is read-only.
+
+**All** shows contracts the pilot issued, accepted or was assigned. [CCP's character contracts endpoint](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdContracts) includes the last 30 days and older contracts still in progress. **Outstanding** shows offers awaiting acceptance. **Current** shows contracts in progress.
+
+Tap the sort control to order by issue date, earliest deadline, highest reward or highest price. Deadlines use the offer expiry for outstanding contracts and the acceptance date plus the completion period for active deliveries. Dates use device time. Pull down to refresh.
+
+Expand a contract for participants, dates and amounts. For exchanges and auctions, **View items** lists what the issuer offers and requests. Courier contracts show the pickup and delivery locations when available.
 
 ## Personal wallet
 

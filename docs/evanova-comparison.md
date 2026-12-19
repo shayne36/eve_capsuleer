@@ -8,10 +8,10 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | --- | --- | --- |
 | Tap a pilot to open a compact page with a portrait, corporation and refresh time | Available from both Home tabs | Keep the active pilot and refresh behavior |
 | Read the current system, custom ship name and hull type | Optional location and ship access shows a station or system, hull and docking state | Keep system and station separate and show the custom ship name alongside the hull |
-| Tap the financial and skill summary to reach Attributes, Clones and History | Expands skill statistics and offers optional location access | Add a pilot sheet and keep statistics accessible |
-| Read jump fatigue, activation time, last jump, five attributes, remap information and implants | Security status and skill totals are available | Request only the additional permissions needed for each view |
+| Tap the financial and skill summary to reach Attributes, Clones and History | A separate row opens Attributes, Clones and Implants. The summary still expands skill statistics | Review History separately |
+| Read jump fatigue, activation time, last jump, five attributes, remap information and implants | The pilot sheet shows fatigue, last jump, attributes, remaps and implants | The fatigue endpoint does not supply a separate jump activation timer |
 | Tap training to reach Training and Skills | Expandable queue and a Skills shortcut, with plans, alerts and a widget | Keep the inline queue and add direct navigation to Skills |
-| Scroll horizontally across character shortcuts | Scrollable shortcuts and a drawer open Assets, Wallet, Skills, Training, Plans and Alerts. The drawer also links to Characters and Corporations | Add new destinations as they become available |
+| Scroll horizontally across character shortcuts | Scrollable shortcuts and a drawer open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market and Contracts. The drawer also links to Characters and Corporations | Add new destinations as they become available |
 | Open character settings and background controls | Shared ship backdrop | Offer optional per-pilot backgrounds |
 
 ## Character shortcuts
@@ -22,8 +22,8 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | Wallet | Journal, Transactions and a History control | Journal and transactions are present. No history chart |
 | Mails | Shortcut visible | Missing. Message contents were not opened |
 | Fittings | Import from clipboard, export to clipboard and share commands | Missing. No clipboard or share actions were run |
-| Market | Buy and Sell | Placeholder under More |
-| Contracts | All, Outstanding, Current and a sort control | Placeholder under More |
+| Market | Buy and Sell | Active orders by expiry, with separate values for personal orders and orders placed for a corporation |
+| Contracts | All, Outstanding, Current and a sort control | All three filters. Current shows contracts in progress. Sort by issue date, deadline, reward or price. Expand for details and item lists |
 | Industry | Jobs and Mining | Placeholder under More |
 | Planetary | Colonies and Extractors | Missing |
 | Social | Contacts, Standings and Agents | Missing |
@@ -38,6 +38,8 @@ Evanova settings include language, EVE time, update frequency, metered network h
 ## Suggested implementation order
 
 1. Completed character shortcuts and the drawer for existing destinations.
-2. Add the pilot sheet, including attributes, fatigue, implants and clones. Keep unavailable data distinct from a confirmed empty result.
-3. Add buy and sell orders, contract filters, industry jobs and mining. Verify empty lists, denied access and pilot switching for each.
-4. Add asset categories, wallet history and the EVE time preference. Review the remaining tools individually before estimating them.
+2. Added the pilot sheet, including attributes, fatigue, implants and clones. Unavailable data is distinct from a confirmed empty result.
+3. Added Market Orders with Buy and Sell tabs. On the emulator, a live pilot with no active orders successfully authorized, refreshed and reopened both empty lists. Automated tests cover populated orders, partial fills, separate corporate totals, denied access and pilot switching.
+4. Added character contracts. On the emulator, a live pilot with no contracts opened all three tabs, changed the sort selection and refreshed. Contracts and Market Orders both reopened without another sign-in. Automated tests cover populated lists, multiple pages, filters, sorting, item details, denied access and pilot switching.
+5. Add industry jobs and mining. Verify empty lists, denied access and pilot switching for each.
+6. Add asset categories, wallet history and the EVE time preference. Review the remaining tools individually before estimating them.

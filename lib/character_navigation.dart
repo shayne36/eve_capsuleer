@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'assets.dart';
 import 'characters.dart';
+import 'contracts.dart';
+import 'market_orders.dart';
 import 'queue_tools.dart';
+import 'pilot_sheet.dart';
 import 'skills.dart';
 import 'training.dart';
 import 'wallet.dart';
@@ -14,8 +17,11 @@ enum PilotTool {
   wallet('Wallet', Icons.account_balance_wallet_outlined),
   skills('Skills', Icons.school_outlined),
   training('Training', Icons.timelapse_outlined, title: 'Training queue'),
+  sheet('Pilot sheet', Icons.badge_outlined),
   plans('Plans', Icons.playlist_add_check, title: 'Skill plans'),
-  alerts('Alerts', Icons.notifications_none, title: 'Queue alerts & widget');
+  alerts('Alerts', Icons.notifications_none, title: 'Queue alerts & widget'),
+  market('Market', Icons.show_chart, title: 'Market Orders'),
+  contracts('Contracts', Icons.description_outlined);
 
   const PilotTool(this.label, this.icon, {String? title})
     : title = title ?? label;
@@ -67,6 +73,17 @@ enum PilotTool {
                 }
                 return switch (this) {
                   assets => AssetsScreen(roster),
+                  contracts => ContractsScreen(
+                    roster,
+                    pilot,
+                    key: ValueKey(pilot.id),
+                  ),
+                  market => MarketOrders(
+                    roster,
+                    pilot,
+                    key: ValueKey(pilot.id),
+                  ),
+                  sheet => PilotSheet(roster, pilot, key: ValueKey(pilot.id)),
                   wallet => WalletScreen(roster),
                   skills => SkillsScreen(roster),
                   training => ListView(

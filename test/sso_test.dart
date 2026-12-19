@@ -89,6 +89,70 @@ void main() {
       },
     );
   });
+  test('pilot permissions are optional, verified and preserved on refresh', () async {
+    final basic = await sso.login();
+    expect(basic.pilotAccess, isEmpty);
+    final access = PilotAccess.values.toSet();
+    requestedScopes = [
+      skillsScope,
+      queueScope,
+      walletScope,
+      assetsScope,
+      structuresScope,
+      ...access.map((p) => p.scope),
+    ].join(' ');
+    claims['scp'] = requestedScopes.split(' ')..removeLast();
+    Future<Session> login() => sso.login(
+      wallet: true,
+      assets: true,
+      structures: true,
+      pilotAccess: access,
+    );
+    await expectLater(login(), throwsA(isA<SignInFailure>()));
+    claims['scp'] = requestedScopes;
+    final session = await login();
+    expect(session.pilotAccess, access);
+    expect((await sso.refresh(42, 'old')).pilotAccess, access);
+    final esi = Esi(
+      MockClient((request) async {
+        expect(request.url.path, startsWith('/characters/42/'));
+        expect(
+          request.headers['Authorization'],
+          'Bearer ${request.url.path.endsWith("attributes") ? basic.access : session.access}',
+        );
+        return switch (request.url.pathSegments.last) {
+          'attributes' => Response(
+            '{"intelligence":24,"memory":20,"charisma":18,"willpower":21,"perception":23,"last_remap_date":"2024-01-01T00:00:00Z","bonus_remaps":0}',
+            200,
+          ),
+          'fatigue' => Response(
+            '{"jump_fatigue_expire_date":"2026-12-20T00:00:00Z"}',
+            200,
+          ),
+          'clones' => Response(
+            '{"home_location":{"location_id":432,"location_type":"station"},"jump_clones":[{"jump_clone_id":9,"location_type":"structure","location_id":1234567890123,"implants":[5,6]}]}',
+            200,
+          ),
+          'implants' => Response('[7,8]', 200),
+          _ => fail('unexpected resource'),
+        };
+      }),
+    );
+    final attributes = await esi.attributes(basic);
+    expect(attributes.values['Memory'], 20);
+    expect(attributes.bonus, 0);
+    expect(attributes.cooldown, isNull);
+    expect(attributes.remap, DateTime.utc(2024));
+    await expectLater(esi.fatigue(basic), throwsA(isA<SignInFailure>()));
+    await expectLater(esi.clones(basic), throwsA(isA<SignInFailure>()));
+    await expectLater(esi.implants(basic), throwsA(isA<SignInFailure>()));
+    expect((await esi.fatigue(session)).expiry, DateTime.utc(2026, 12, 20));
+    final clones = await esi.clones(session);
+    expect(clones.home?.structure, isFalse);
+    expect(clones.clones.single.location.structure, isTrue);
+    expect(clones.clones.single.implants, [5, 6]);
+    expect(await esi.implants(session), [7, 8]);
+  });
   test(
     'skills-only tokens can restore an older pilot but cannot complete login',
     () async {

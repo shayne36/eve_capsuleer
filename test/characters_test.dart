@@ -11,6 +11,7 @@ class FakeSso extends EveSso {
   final wallets = <int>{};
   final assetPilots = <int>{};
   final structurePilots = <int>{};
+  final pilotGrants = <int, Set<PilotAccess>>{};
   final access = <int, Set<CorpReport>>{};
   Session issue(int id) => (
     id: id,
@@ -23,6 +24,7 @@ class FakeSso extends EveSso {
     walletAccess: wallets.contains(id),
     assetsAccess: assetPilots.contains(id),
     structuresAccess: structurePilots.contains(id),
+    pilotAccess: pilotGrants[id] ?? const {},
     reports: access[id] ?? const {},
   );
   @override
@@ -31,12 +33,14 @@ class FakeSso extends EveSso {
     bool wallet = false,
     bool assets = false,
     bool structures = false,
+    Set<PilotAccess> pilotAccess = const {},
     Set<CorpReport> reports = const {},
   }) async {
     queuePilots.add(next);
     if (wallet) wallets.add(next);
     if (assets) assetPilots.add(next);
     if (structures) structurePilots.add(next);
+    pilotGrants[next] = pilotAccess;
     access[next] = reports;
     return issue(next);
   }

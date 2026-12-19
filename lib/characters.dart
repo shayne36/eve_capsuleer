@@ -4,9 +4,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'contract.dart';
 import 'eve_sso.dart';
 
 typedef Pilot = ({int id, String name});
+typedef Implant = ({int type, String name});
+typedef NamedClones = ({
+  CloneSheet sheet,
+  Map<int, String> places,
+  Map<int, String> implants,
+});
+typedef PilotRequests = ({
+  Future<PilotAttributes?> attributes,
+  Future<JumpFatigue?>? fatigue,
+  Future<List<Implant>?>? implants,
+  Future<NamedClones?>? clones,
+});
 typedef PilotSummary = ({
   Future<SkillSheet?> sheet,
   Future<List<Training>?>? queue,
@@ -23,6 +36,7 @@ class CharacterRoster extends ChangeNotifier {
   List<({Pilot pilot, String token})> _entries = [];
   final _sessions = <int, Session>{};
   final summaries = <int, PilotSummary>{};
+  final jumpFatigue = <int, Future<JumpFatigue?>>{};
   final lastUpdated = <int, DateTime>{};
   final corporations = <int, Future<Corporation?>>{};
   Iterable<Pilot> get pilots => _entries.map((e) => e.pilot);
@@ -99,6 +113,7 @@ class CharacterRoster extends ChangeNotifier {
     final ids = pilots.map((p) => p.id).toSet();
     _sessions.removeWhere((id, _) => !ids.contains(id));
     summaries.removeWhere((id, _) => !ids.contains(id));
+    jumpFatigue.removeWhere((id, _) => !ids.contains(id));
     lastUpdated.removeWhere((id, _) => !ids.contains(id));
     corporations.removeWhere((id, _) => !ids.contains(id));
   }
@@ -126,8 +141,16 @@ class CharacterRoster extends ChangeNotifier {
       _signIn(expected: pilot, assets: true, structures: true);
   final _knownSystems = <int, Map<int, int>>{};
 
+  bool _hasLocations(Pilot pilot) =>
+      hasAssets(pilot) ||
+      canRead(pilot, PilotAccess.clones) ||
+      canRead(pilot, PilotAccess.orders) ||
+      canRead(pilot, PilotAccess.contracts);
+
   Future<String?> structureName(Pilot pilot, int id) async {
-    if (active?.id != pilot.id || !hasStructures(pilot) || !hasAssets(pilot)) {
+    if (active?.id != pilot.id ||
+        !hasStructures(pilot) ||
+        !_hasLocations(pilot)) {
       throw const SignInFailure('Sign in to resolve locations.');
     }
     final info = await esi.structureInfo(await _validSession(pilot), id);
@@ -139,7 +162,7 @@ class CharacterRoster extends ChangeNotifier {
   }
 
   Future<Map<int, String>> lastKnownSystems(Pilot pilot, Set<int> ids) async {
-    if (active?.id != pilot.id || !hasAssets(pilot) || ids.isEmpty) {
+    if (active?.id != pilot.id || !_hasLocations(pilot) || ids.isEmpty) {
       return {};
     }
     final known = hasStructures(pilot)
@@ -164,6 +187,159 @@ class CharacterRoster extends ChangeNotifier {
       for (final entry in systems.entries)
         if (names[entry.value] != null) entry.key: names[entry.value]!,
     };
+  }
+
+  bool canRead(Pilot pilot, PilotAccess access) =>
+      _sessions[pilot.id]?.pilotAccess.contains(access) ?? false;
+
+  Future<void> connectPilotSheet(Pilot pilot, Set<PilotAccess> access) =>
+      _signIn(expected: pilot, pilotAccess: access);
+
+  Future<void> connectContracts(Pilot pilot) =>
+      _signIn(expected: pilot, pilotAccess: {PilotAccess.contracts});
+
+  Future<Session> _contractSession(Pilot pilot) async {
+    if (active?.id != pilot.id || !canRead(pilot, PilotAccess.contracts)) {
+      throw const SignInFailure('Sign in to view this pilot’s contracts.');
+    }
+    return _validSession(pilot);
+  }
+
+  Future<List<EveContract>> contracts(Pilot pilot) async =>
+      esi.contracts(await _contractSession(pilot));
+
+  Future<List<({ContractItem item, String name})>> contractItems(
+    Pilot pilot,
+    int id,
+  ) async {
+    final items = await esi.contractItems(await _contractSession(pilot), id);
+    final names = await _labels(items.map((item) => item.type));
+    return [
+      for (final item in items)
+        (item: item, name: names[item.type] ?? 'Item #${item.type}'),
+    ];
+  }
+
+  Future<Map<int, String>> contractParties(List<EveContract> rows) =>
+      _labels(rows.expand((row) => row.parties).toSet());
+
+  Future<void> connectOrders(Pilot pilot) =>
+      _signIn(expected: pilot, pilotAccess: {PilotAccess.orders});
+
+  Future<List<MarketOrder>> marketOrders(Pilot pilot) async {
+    if (active?.id != pilot.id || !canRead(pilot, PilotAccess.orders)) {
+      throw const SignInFailure('Sign in to view this pilot’s market orders.');
+    }
+    return esi.orders(await _validSession(pilot));
+  }
+
+  Future<Map<int, String>> marketLocations(
+    Pilot pilot,
+    List<MarketOrder> orders,
+  ) => locationLabels(
+    pilot,
+    orders.where((row) => row.region != 19000001).map((row) => row.location),
+  );
+
+  Future<Map<int, String>> locationLabels(Pilot pilot, Iterable<int> ids) {
+    final locations = <EveLocation>{};
+    for (final id in ids) {
+      // CCP's ID ranges distinguish NPC stations and outposts from spawned structures.
+      if (id >= 60000000 && id < 64000000) {
+        locations.add((id: id, structure: false));
+      } else if (id >= 1000000000000) {
+        locations.add((id: id, structure: true));
+      }
+    }
+    return _locationNames(pilot, locations);
+  }
+
+  Future<Map<int, String>> marketItems(List<MarketOrder> orders) =>
+      _labels(orders.map((order) => order.type));
+
+  Future<T?> _optional<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<int, String>> _labels(Iterable<int> ids) async {
+    if (ids.isEmpty) return {};
+    return await _optional(() => esi.skillNames(ids)) ?? {};
+  }
+
+  Future<NamedClones> _namedClones(Pilot pilot, Session session) async {
+    final sheet = await esi.clones(session);
+    final locations = {
+      ?sheet.home,
+      for (final clone in sheet.clones) clone.location,
+    };
+    final places = await _locationNames(pilot, locations);
+    final implants = await _labels(sheet.clones.expand((c) => c.implants));
+    return (sheet: sheet, places: places, implants: implants);
+  }
+
+  Future<Map<int, String>> _locationNames(
+    Pilot pilot,
+    Set<EveLocation> locations,
+  ) async {
+    final places = <int, String>{};
+    final stations = locations.where((l) => !l.structure).map((l) => l.id);
+    final labels = await _labels(stations);
+    for (final id in stations) {
+      places[id] = labels[id] ?? 'Station #$id';
+    }
+    final missing = <int>{};
+    for (final place in locations.where((l) => l.structure)) {
+      final id = place.id;
+      if (active?.id != pilot.id) break;
+      final name = hasStructures(pilot)
+          ? await _optional(() => structureName(pilot, id))
+          : null;
+      if (name == null) missing.add(id);
+      places[id] = name ?? 'Location #$id';
+    }
+    final systems = await _optional(() => lastKnownSystems(pilot, missing));
+    systems?.forEach(
+      (id, name) => places[id] = '$name · Last known system · #$id',
+    );
+    return places;
+  }
+
+  Future<PilotRequests> pilotSheet(Pilot pilot, {bool refresh = false}) async {
+    if (active?.id != pilot.id) {
+      throw const SignInFailure('Select this pilot first.');
+    }
+    final session = await _validSession(pilot);
+    if (active?.id != pilot.id) {
+      throw const SignInFailure('The active pilot changed.');
+    }
+    if (session.pilotAccess.contains(PilotAccess.fatigue) &&
+        (refresh || !jumpFatigue.containsKey(pilot.id))) {
+      jumpFatigue[pilot.id] = _optional(() => esi.fatigue(session));
+      notifyListeners();
+    }
+    return (
+      attributes: _optional(() => esi.attributes(session)),
+      fatigue: session.pilotAccess.contains(PilotAccess.fatigue)
+          ? jumpFatigue[pilot.id]
+          : null,
+      clones: session.pilotAccess.contains(PilotAccess.clones)
+          ? _optional(() => _namedClones(pilot, session))
+          : null,
+      implants: session.pilotAccess.contains(PilotAccess.implants)
+          ? _optional(() async {
+              final ids = await esi.implants(session);
+              final names = await _labels(ids);
+              return [
+                for (final id in ids)
+                  (type: id, name: names[id] ?? 'Implant #$id'),
+              ];
+            })
+          : null,
+    );
   }
 
   Future<void> connectAssets(Pilot pilot) =>
@@ -246,6 +422,7 @@ class CharacterRoster extends ChangeNotifier {
     bool wallet = false,
     bool assets = false,
     bool structures = false,
+    Set<PilotAccess> pilotAccess = const {},
     CorpReport? report,
   }) => _run(() async {
     if (!ready || !configured) return;
@@ -255,6 +432,7 @@ class CharacterRoster extends ChangeNotifier {
       wallet: wallet || previous?.walletAccess == true,
       assets: assets || previous?.assetsAccess == true,
       structures: structures || previous?.structuresAccess == true,
+      pilotAccess: {...?previous?.pilotAccess, ...pilotAccess},
       reports: {...?previous?.reports, ?report},
     );
     if (expected != null && session.id != expected.id) {
@@ -332,6 +510,12 @@ class CharacterRoster extends ChangeNotifier {
   }
 
   PilotSummary _summarize(Session session) {
+    if (session.pilotAccess.contains(PilotAccess.fatigue) &&
+        active?.id == session.id) {
+      jumpFatigue[session.id] = _optional(() => esi.fatigue(session));
+    } else {
+      jumpFatigue.remove(session.id);
+    }
     corporations.putIfAbsent(session.id, () => esi.corporation(session.id));
     return summaries[session.id] = (
       sheet: _loadSheet(session),

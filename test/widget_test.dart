@@ -242,9 +242,15 @@ void main() {
         ('Assets', 'Authorize with EVE'),
         ('Plans', 'Skill plans'),
         ('Alerts', 'Queue alerts & widget'),
+        ('Market', 'Market Orders'),
+        ('Contracts', 'Contracts'),
       ]) {
         if (label == 'Plans') {
           await tester.drag(find.text('Training'), const Offset(-260, 0));
+          await tester.pumpAndSettle();
+        }
+        if (['Alerts', 'Market', 'Contracts'].contains(label)) {
+          await tester.ensureVisible(find.text(label));
           await tester.pumpAndSettle();
         }
         await tester.tap(find.text(label));

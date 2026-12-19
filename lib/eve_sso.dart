@@ -7,11 +7,25 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:jose/jose.dart';
 
+import 'contract.dart';
 import 'isk.dart';
 
 const callback = 'eveauth-capsuleer://sso/callback';
 const skillsScope = 'esi-skills.read_skills.v1';
 const queueScope = 'esi-skills.read_skillqueue.v1';
+
+enum PilotAccess {
+  fatigue('Jump fatigue', 'esi-characters.read_fatigue.v1'),
+  clones('Home and jump clones', 'esi-clones.read_clones.v1'),
+  implants('Active implants', 'esi-clones.read_implants.v1'),
+  orders('Market orders', 'esi-markets.read_character_orders.v1'),
+  contracts('Contracts', 'esi-contracts.read_character_contracts.v1');
+
+  static const sheet = {fatigue, clones, implants};
+
+  const PilotAccess(this.label, this.scope);
+  final String label, scope;
+}
 
 enum CorpReport {
   members(
@@ -64,6 +78,7 @@ typedef Session = ({
   bool walletAccess,
   bool assetsAccess,
   bool structuresAccess,
+  Set<PilotAccess> pilotAccess,
   Set<CorpReport> reports,
 });
 
@@ -99,6 +114,7 @@ class EveSso {
     bool wallet = false,
     bool assets = false,
     bool structures = false,
+    Set<PilotAccess> pilotAccess = const {},
     Set<CorpReport> reports = const {},
   }) async {
     if (clientId.isEmpty) throw StateError('Missing client ID');
@@ -116,6 +132,8 @@ class EveSso {
           if (wallet && !homeDetails) walletScope,
           if (assets) assetsScope,
           if (structures) structuresScope,
+          for (final access in PilotAccess.values)
+            if (pilotAccess.contains(access)) access.scope,
           for (final report in reports) report.scope,
         ].join(' '),
         'state': state,
@@ -186,6 +204,11 @@ class EveSso {
     if (structures && !session.structuresAccess) {
       throw const SignInFailure(
         'Check esi-universe.read_structures.v1 in CCP My Applications.',
+      );
+    }
+    if (!session.pilotAccess.containsAll(pilotAccess)) {
+      throw const SignInFailure(
+        'EVE did not grant all selected pilot permissions. Check CCP My Applications.',
       );
     }
     if (!session.reports.containsAll(reports)) {
@@ -320,6 +343,10 @@ class EveSso {
       walletAccess: granted.contains(walletScope),
       assetsAccess: granted.contains(assetsScope),
       structuresAccess: granted.contains(structuresScope),
+      pilotAccess: {
+        for (final access in PilotAccess.values)
+          if (granted.contains(access.scope)) access,
+      },
       reports: {
         for (final r in CorpReport.values)
           if (granted.contains(r.scope)) r,
@@ -360,6 +387,46 @@ Map<String, dynamic> _read(http.Response response) {
 }
 
 typedef Skill = ({int id, int trained, int active, int points});
+typedef PilotAttributes = ({
+  Map<String, int> values,
+  int? bonus,
+  DateTime? remap,
+  DateTime? cooldown,
+});
+typedef JumpFatigue = ({
+  DateTime? expiry,
+  DateTime? lastJump,
+  DateTime? updated,
+});
+typedef EveLocation = ({int id, bool structure});
+typedef MarketOrder = ({
+  int id,
+  int type,
+  int location,
+  int region,
+  bool buy,
+  bool corporation,
+  num price,
+  int total,
+  int remaining,
+  DateTime issued,
+  DateTime expires,
+  String range,
+  int? minimum,
+  num? escrow,
+});
+typedef JumpClone = ({
+  int id,
+  String? name,
+  EveLocation location,
+  List<int> implants,
+});
+typedef CloneSheet = ({
+  EveLocation? home,
+  DateTime? lastJump,
+  DateTime? lastMove,
+  List<JumpClone> clones,
+});
 typedef SkillSheet = ({int total, int unallocated, List<Skill> skills});
 typedef Training = ({
   int id,
@@ -803,6 +870,149 @@ class Esi {
           },
         )
         .timeout(const Duration(seconds: 15));
+  }
+
+  Future<dynamic> _pilotData(
+    Session session,
+    String resource, [
+    PilotAccess? access,
+  ]) async {
+    if (access != null && !session.pilotAccess.contains(access)) {
+      throw SignInFailure('Sign in to read ${access.label.toLowerCase()}.');
+    }
+    final response = await _character(session, resource);
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const SignInFailure('Reconnect this pilot to restore access.');
+    }
+    if (response.statusCode != 200) throw StateError('Pilot data unavailable');
+    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  DateTime? _timestamp(String? value) =>
+      value == null ? null : DateTime.parse(value).toUtc();
+
+  Future<PilotAttributes> attributes(Session session) async {
+    final data = await _pilotData(session, 'attributes');
+    return (
+      values: {
+        for (final label in [
+          'Intelligence',
+          'Charisma',
+          'Willpower',
+          'Memory',
+          'Perception',
+        ])
+          label: data[label.toLowerCase()] as int,
+      },
+      bonus: data['bonus_remaps'] as int?,
+      remap: _timestamp(data['last_remap_date']),
+      cooldown: _timestamp(data['accrued_remap_cooldown_date']),
+    );
+  }
+
+  Future<JumpFatigue> fatigue(Session session) async {
+    final data =
+        await _pilotData(session, 'fatigue', PilotAccess.fatigue) as Map;
+    return (
+      expiry: _timestamp(data['jump_fatigue_expire_date']),
+      lastJump: _timestamp(data['last_jump_date']),
+      updated: _timestamp(data['last_update_date']),
+    );
+  }
+
+  Future<List<int>> implants(Session session) async {
+    final data =
+        await _pilotData(session, 'implants', PilotAccess.implants) as List;
+    return List<int>.from(data);
+  }
+
+  Future<List<EveContract>> contracts(Session session) async {
+    if (!session.pilotAccess.contains(PilotAccess.contracts)) {
+      throw const SignInFailure('Authorize this pilot to view contracts.');
+    }
+    final rows = <int, EveContract>{};
+    var pages = 1;
+    for (var page = 1; page <= pages; page++) {
+      final response = await _character(session, 'contracts', {
+        'page': '$page',
+      });
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw const SignInFailure('Reconnect this pilot to view contracts.');
+      }
+      if (response.statusCode != 200) throw StateError('Contracts unavailable');
+      if (page == 1) pages = _pages(response);
+      for (final data in jsonDecode(utf8.decode(response.bodyBytes)) as List) {
+        final contract = EveContract.fromJson(data as Map<String, dynamic>);
+        rows[contract.id] = contract;
+      }
+    }
+    return rows.values.toList();
+  }
+
+  Future<List<ContractItem>> contractItems(Session session, int id) async {
+    final rows = await _pilotData(
+      session,
+      'contracts/$id/items',
+      PilotAccess.contracts,
+    ) as List;
+    return rows
+        .map<ContractItem>(
+          (r) => (
+            type: r['type_id'] as int,
+            quantity: r['quantity'] as int,
+            included: r['is_included'] as bool,
+            copy: r['raw_quantity'] == -2,
+          ),
+        )
+        .toList();
+  }
+
+  Future<List<MarketOrder>> orders(Session session) async {
+    final rows =
+        await _pilotData(session, 'orders', PilotAccess.orders) as List;
+    return rows.map<MarketOrder>((row) {
+      final issued = DateTime.parse(row['issued'] as String).toUtc();
+      return (
+        id: row['order_id'] as int,
+        type: row['type_id'] as int,
+        location: row['location_id'] as int,
+        region: row['region_id'] as int,
+        buy: row['is_buy_order'] as bool? ?? false,
+        corporation: row['is_corporation'] as bool,
+        price: row['price'] as num,
+        total: row['volume_total'] as int,
+        remaining: row['volume_remain'] as int,
+        issued: issued,
+        expires: issued.add(Duration(days: row['duration'] as int)),
+        range: row['range'] as String,
+        minimum: row['min_volume'] as int?,
+        escrow: row['escrow'] as num?,
+      );
+    }).toList()..sort((a, b) => a.expires.compareTo(b.expires));
+  }
+
+  Future<CloneSheet> clones(Session session) async {
+    final data = await _pilotData(session, 'clones', PilotAccess.clones);
+    EveLocation location(Map row) => (
+      id: row['location_id'] as int,
+      structure: row['location_type'] == 'structure',
+    );
+    return (
+      home: data['home_location'] == null
+          ? null
+          : location(data['home_location']),
+      lastJump: _timestamp(data['last_clone_jump_date']),
+      lastMove: _timestamp(data['last_station_change_date']),
+      clones: [
+        for (final row in data['jump_clones'] as List)
+          (
+            id: row['jump_clone_id'] as int,
+            name: row['name'] as String?,
+            location: location(row),
+            implants: List<int>.from(row['implants']),
+          ),
+      ],
+    );
   }
 
   Future<List<Training>> queue(Session session) async {
