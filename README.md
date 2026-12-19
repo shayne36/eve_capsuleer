@@ -4,7 +4,7 @@ This standalone Flutter app opens in demo mode until you add a character. The An
 
 ## Adding a character
 
-Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 18 supported permissions in one sign-in. Capsuleer only reads EVE data. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
+Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 19 supported permissions in one sign-in. Capsuleer only reads EVE data. EVE still checks the character's corporation roles when loading reports. The app only saves the character after verifying the requested permissions.
 
 Previously saved characters keep their existing access. Use the prompts on individual screens to add missing permissions, or sign in through **Manage Characters** with the same character to request all permissions together.
 
@@ -12,7 +12,7 @@ Previously saved characters keep their existing access. Use the prompts on indiv
 
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
-On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry or Planetary. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary or Mail. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
 New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** or **Location & ship** on Home and approve access for that same pilot. Home shows the dock name when available, otherwise the solar system. Home and Character details show the ship’s custom name and hull type.
 
@@ -84,6 +84,16 @@ Building capacities, item volumes and production schematics come from CCP’s pu
 **Extractors** shows active programs in order of expiry, followed by expired programs and extractors without a scheduled end. The remaining time updates every second. Resource, head count, cycle duration and units per cycle appear when available. Pull down or tap Refresh after restarting programs in EVE.
 
 **Alert before expiry** defaults to Off for each pilot. Choose 15 minutes, 1 hour, 6 hours or 1 day. Android saves program identifiers, labels and deadlines for reminders. Successful layout checks replace that planet’s schedule. A failed check keeps its previous reminders. Removing a pilot or turning off extractor alerts clears that pilot’s extractor schedule. Android may delay delivery.
+
+## EVE Mail
+
+Open **More → EVE Mail** or tap **Mail** on a character page. Existing pilots can add `esi-mail.read_mail.v1` by selecting the same character in EVE. New sign-ins include it automatically.
+
+The folder menu shows **All mail** and the labels EVE returns for that pilot, with unread counts. The inbox opens first when available. Pull down to refresh or tap **Load older mail** at the end of a full page.
+
+Tap a subject to load the message body and recipients. Capsuleer displays EVE’s read status without changing it. Web links show their destination for confirmation before opening externally. In-game links appear as text. The viewer skips remote images.
+
+The bell toggles new mail alerts for this pilot. Alerts start off. Enabling them skips the existing backlog. Each scheduled check looks for new unread incoming messages among the latest 50 headers. If more than 50 messages arrive between checks, the alert count can be low. Android stores the latest mail ID and shows the pilot name and message count. Message bodies, subjects and senders stay out of notifications.
 
 ## Personal wallet
 
@@ -161,7 +171,7 @@ The app saves the pilot name, skill titles and schedule in Android app storage f
 
 ### Background sync
 
-Android automatically checks training queues and authorized planetary colonies about once an hour, even when the app is closed. In **More → Settings → Background sync**, choose 15 minutes, 30 minutes, 1 hour or 6 hours. Turn on **Wi-Fi only** to restrict automatic checks. You can still refresh manually on mobile data. Settings shows separate counts for queue and planetary updates.
+Android automatically checks training queues, authorized planetary colonies and mail headers about once an hour, even when the app is closed. In **More → Settings → Background sync**, choose 15 minutes, 30 minutes, 1 hour or 6 hours. Turn on **Wi-Fi only** to restrict automatic checks. You can still refresh manually on mobile data. Settings shows separate counts for queue, planetary and mail updates.
 
 A successful check updates that pilot’s alert schedule and the active pilot’s widget. If a check fails, the last known schedule stays in place. An empty queue returned by EVE clears that schedule. The background worker uses existing sign-ins and skips large downloads such as assets. Removing the last pilot cancels the job.
 
@@ -191,6 +201,7 @@ This project already includes the public EVE Capsuleer Client ID in lib/eve_sso.
    esi-industry.read_character_jobs.v1
    esi-industry.read_character_mining.v1
    esi-planets.manage_planets.v1
+   esi-mail.read_mail.v1
    esi-corporations.read_corporation_membership.v1
    esi-wallet.read_corporation_wallets.v1
    esi-corporations.read_divisions.v1

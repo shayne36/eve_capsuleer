@@ -11,7 +11,7 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | Tap the financial and skill summary to reach Attributes, Clones and History | A separate row opens Attributes, Clones and Implants. The summary still expands skill statistics | Review History separately |
 | Read jump fatigue, activation time, last jump, five attributes, remap information and implants | The pilot sheet shows fatigue, last jump, attributes, remaps and implants | The fatigue endpoint does not supply a separate jump activation timer |
 | Tap training to reach Training and Skills | Expandable queue and a Skills shortcut, with plans, alerts and a widget | Keep the inline queue and add direct navigation to Skills |
-| Scroll horizontally across character shortcuts | Scrollable shortcuts and a drawer open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts and Industry. The drawer also links to Characters and Corporations | Add new destinations as they become available |
+| Scroll horizontally across character shortcuts | Scrollable shortcuts and a drawer open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary and Mail. The drawer also links to Characters and Corporations | Add new destinations as they become available |
 | Open character settings and background controls | Per-pilot choice of ship illustration, current hull or plain background | Keep the built-in illustration available offline |
 
 ## Character shortcuts
@@ -20,7 +20,7 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | --- | --- | --- |
 | Assets | Locations and Categories | Search by location, container, item or category. Both views include last known systems |
 | Wallet | Journal, Transactions and a History control | Journal, transactions and an interactive 30-day balance chart with daily income and spending |
-| Mails | Shortcut visible | Missing. Message contents were not opened |
+| Mails | Shortcut visible | Read-only folders, unread counts, older messages, a formatted viewer and optional per-pilot alerts |
 | Fittings | Import from clipboard, export to clipboard and share commands | Missing. No clipboard or share actions were run |
 | Market | Buy and Sell | Active orders by expiry, with separate values for personal orders and orders placed for a corporation |
 | Contracts | All, Outstanding, Current and a sort control | All three filters. Current shows contracts in progress. Sort by issue date, deadline, reward or price. Expand for details and item lists |
@@ -48,3 +48,4 @@ Evanova settings include language, EVE time, update frequency, metered network h
 9. Added separate solar system and dock names, custom ship names with hull types, and a saved background choice per pilot. Verified the live hull render, illustration and plain background on the emulator. Tests cover failed lookups, restricted structures and switching pilots.
 10. Added Planetary Industry. Verified colony names, system names, upgrade levels, expired programs and resources with a live pilot. Automated tests cover active programs, alert timing, unavailable layouts and pilot permissions.
 11. Verified per-building inventories, used and free space, factory inputs and outputs, and routes on live colonies. Tests cover missing volumes, storage totals, refresh, retry and pilot isolation.
+12. Verified EVE Mail on the emulator with a live pilot, including Inbox, Sent and All mail. One unavailable sender still displays as an ID without hiding the other sender names. Automated tests cover folder selection, paging, message display, link confirmation, pilot isolation and alert filtering.

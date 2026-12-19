@@ -4,6 +4,7 @@ import 'assets.dart';
 import 'characters.dart';
 import 'contracts.dart';
 import 'industry.dart';
+import 'mail.dart';
 import 'market_orders.dart';
 import 'planetary.dart';
 import 'queue_tools.dart';
@@ -25,7 +26,8 @@ enum PilotTool {
   market('Market', Icons.show_chart, title: 'Market Orders'),
   contracts('Contracts', Icons.description_outlined),
   industry('Industry', Icons.factory_outlined),
-  planetary('Planetary', Icons.public, title: 'Planetary Industry');
+  planetary('Planetary', Icons.public, title: 'Planetary Industry'),
+  mail('Mail', Icons.mail_outline, title: 'EVE Mail');
 
   const PilotTool(this.label, this.icon, {String? title})
     : title = title ?? label;
@@ -77,6 +79,7 @@ enum PilotTool {
                 }
                 return switch (this) {
                   assets => AssetsScreen(roster),
+                  mail => MailScreen(roster, pilot, key: ValueKey(pilot.id)),
                   planetary => PlanetaryScreen(
                     roster,
                     pilot,

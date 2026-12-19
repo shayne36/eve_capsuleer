@@ -91,11 +91,12 @@ class QueueState(private val context: Context) {
         val edit = prefs.edit()
         for (id in ids - current.toSet()) {
             for (field in listOf("name","queue","minutes","completion","since","synced",
-                "planetMinutes","planets","planetSent")) edit.remove("$id.$field")
+                "planetMinutes","planets","planetSent","mailLatest")) edit.remove("$id.$field")
             manager.cancel(id, 1)
             manager.cancel(id, 2)
             manager.cancel(id, 3)
             manager.cancel(id, 4)
+            manager.cancel(id, 5)
         }
         if (ids != current.toSet()) edit.remove("lastAttempt").remove("updated").remove("total")
         edit.putStringSet("pilots", current.toSet()).putString("active",active).apply()
@@ -121,6 +122,35 @@ class QueueState(private val context: Context) {
         edit.apply()
         refresh()
         return valid.size
+    }
+
+    fun mailSettings(id: String): Map<String, Any?> {
+        val enabled = prefs.contains("$id.mailLatest")
+        val blocked = !manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 26 &&
+            manager.getNotificationChannel("mail")?.importance == NotificationManager.IMPORTANCE_NONE)
+        return mapOf("enabled" to enabled, "message" to
+            if (enabled && blocked) "Enable EVE Mail notifications in Android settings." else null)
+    }
+
+    fun configureMail(id: String, enabled: Boolean, latest: Long) {
+        if (id !in ids) return
+        if (enabled) {
+            prefs.edit().putLong("$id.mailLatest", latest).apply()
+        } else {
+            prefs.edit().remove("$id.mailLatest").apply()
+            manager.cancel(id, 5)
+        }
+    }
+
+    fun syncMail(id: String, latest: Long, incoming: List<Number>) {
+        if (id !in ids || !prefs.contains("$id.mailLatest")) return
+        val result = checkMail(prefs.getLong("$id.mailLatest", 0L), latest, incoming)
+        prefs.edit().putLong("$id.mailLatest", result.latest).apply()
+        if (result.newUnread > 0) {
+            val pilot = prefs.getString("$id.name", null) ?: "EVE Capsuleer"
+            notify(id, 5, "$pilot · EVE Mail", if (result.newUnread == 1) "New unread message"
+                else "${result.newUnread} new unread messages")
+        }
     }
 
     fun planetSettings(id: String): Map<String, Any?> {
@@ -179,8 +209,11 @@ class QueueState(private val context: Context) {
     private fun notify(id: String, key: Int, title: String, body: String) {
         if (!manager.areNotificationsEnabled()) return
         val builder = if (Build.VERSION.SDK_INT >= 26) {
-            val destination = if (key == 4) "extractors" else channel
-            val label = if (key == 4) "Planetary extractors" else "Training queue"
+            val (destination, label) = when (key) {
+                5 -> "mail" to "EVE Mail"
+                4 -> "extractors" to "Planetary extractors"
+                else -> channel to "Training queue"
+            }
             manager.createNotificationChannel(NotificationChannel(destination, label, NotificationManager.IMPORTANCE_DEFAULT))
             Notification.Builder(context,destination)
         } else Notification.Builder(context)

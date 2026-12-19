@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'characters.dart';
 import 'eve_sso.dart';
 import 'local_date.dart';
+import 'mail_data.dart';
 import 'planetary_data.dart';
 import 'queue_tools.dart';
 
@@ -18,9 +19,11 @@ Future<Map<String, Object>> queueBatch(
   Map<int, Future<List<Training>?>>? published,
 }) async {
   final planets = <Pilot, PlanetaryReport?>{};
+  final mail = <Pilot, MailPage?>{};
   final rows = await roster.refreshQueues(
     headless: headless,
     planetUpdates: planets,
+    mailUpdates: mail,
   );
   if (rows == null) return {'busy': true};
   for (final pilot in rows.keys) {
@@ -30,6 +33,11 @@ Future<Map<String, Object>> queueBatch(
   return {
     'total': roster.pilots.length,
     'queues': [for (final row in rows.entries) queueUpdate(row.key, row.value)],
+    'mailTotal': mail.length,
+    'mail': [
+      for (final row in mail.entries)
+        if (row.value case final page?) page.alertData(row.key.id),
+    ],
     'planetTotal': planets.length,
     'planetUpdated': planets.values
         .where(
@@ -154,7 +162,7 @@ class _SyncSettingsState extends State<SyncSettings>
     if (data['scheduled'] != true) {
       return 'Could not schedule sync. Try saving the interval again.';
     }
-    if (data['running'] == true) return 'Updating queues and colonies…';
+    if (data['running'] == true) return 'Updating queues, colonies and mail…';
     final at = data['lastAttempt'] as int;
     if (at == 0) return 'Waiting for the first background sync.';
     final time = TimeMode.of(context)
@@ -164,9 +172,12 @@ class _SyncSettingsState extends State<SyncSettings>
     final count = total == 1 ? '1 pilot' : '$total pilots';
     final planetTotal = data['planetTotal'] as int? ?? 0;
     final planetUpdated = data['planetUpdated'] as int? ?? 0;
+    final mailTotal = data['mailTotal'] as int? ?? 0;
+    final mailUpdated = data['mailUpdated'] as int? ?? 0;
     return [
       'Last run · $time',
       'Training queues · $updated of $count updated.',
+      if (mailTotal > 0) 'EVE Mail · $mailUpdated of $mailTotal checked.',
       if (planetTotal > 0)
         'Planetary Industry · $planetUpdated of $planetTotal fully updated.',
       if (updated < total || planetUpdated < planetTotal)
@@ -184,7 +195,7 @@ class _SyncSettingsState extends State<SyncSettings>
         Text('Background sync', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         const Text(
-          'Refresh training queues and authorized planetary colonies, including widget and alert schedules.',
+          'Refresh training queues, authorized planetary colonies and mail headers, including widget and alert schedules.',
         ),
         if (data != null) ...[
           const SizedBox(height: 16),

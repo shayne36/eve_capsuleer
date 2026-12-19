@@ -65,6 +65,8 @@ class QueueSyncJob : JobService() {
                 "scheduled" to (context.getSystemService(JobScheduler::class.java).getPendingJob(ID) != null),
                 "running" to (running != null),
                 "lastAttempt" to data.getLong("lastAttempt", 0L),
+                "mailTotal" to data.getInt("mailTotal", 0),
+                "mailUpdated" to data.getInt("mailUpdated", 0),
                 "planetTotal" to data.getInt("planetTotal", 0),
                 "planetUpdated" to data.getInt("planetUpdated", 0),
                 "updated" to data.getInt("updated", 0),
@@ -182,6 +184,11 @@ class QueueSyncJob : JobService() {
         val total = data.getStringSet("pilots", null).orEmpty().size
         val rows = result?.get("queues") as? List<Map<String, String>>
         val state = QueueState(this)
+        val mail = result?.get("mail") as? List<Map<String, Any>>
+        for (row in mail.orEmpty()) {
+            state.syncMail(row["id"] as String, (row["latest"] as Number).toLong(),
+                row["incoming"] as List<Number>)
+        }
         val planets = result?.get("planets") as? List<Map<String, String>>
         for (row in planets.orEmpty()) {
             state.syncPlanets(row.getValue("id"), row.getValue("name"), row.getValue("schedule"), refreshNow = false)
@@ -189,6 +196,8 @@ class QueueSyncJob : JobService() {
         val updated = state.syncAll(rows.orEmpty())
         if (updated == 0 && !planets.isNullOrEmpty()) state.refresh()
         data.edit().putLong("lastAttempt", System.currentTimeMillis())
+            .putInt("mailTotal", result?.get("mailTotal") as? Int ?: 0)
+            .putInt("mailUpdated", mail.orEmpty().size)
             .putInt("planetTotal", result?.get("planetTotal") as? Int ?: 0)
             .putInt("planetUpdated", result?.get("planetUpdated") as? Int ?: 0)
             .putInt("updated", updated).putInt("total", total).apply()

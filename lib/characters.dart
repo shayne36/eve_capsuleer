@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'contract.dart';
 import 'eve_sso.dart';
 import 'industry_data.dart';
+import 'mail_data.dart';
 import 'planetary_data.dart';
 
 typedef Pilot = ({int id, String name});
@@ -121,6 +122,7 @@ class CharacterRoster extends ChangeNotifier {
     lastUpdated.removeWhere((id, _) => !ids.contains(id));
     corporations.removeWhere((id, _) => !ids.contains(id));
     planetReports.removeWhere((id, _) => !ids.contains(id));
+    mailRevision.removeWhere((id, _) => !ids.contains(id));
   }
 
   Future<void> _remember(Session session) async {
@@ -205,6 +207,58 @@ class CharacterRoster extends ChangeNotifier {
       _signIn(expected: pilot, pilotAccess: PilotAccess.industry);
 
   final planetReports = <int, PlanetaryReport>{};
+
+  final mailRevision = <int, int>{};
+  Future<void> connectMail(Pilot pilot) =>
+      _signIn(expected: pilot, pilotAccess: {PilotAccess.mail});
+
+  void _checkMail(Pilot pilot) {
+    if (_disposed ||
+        active?.id != pilot.id ||
+        !canRead(pilot, PilotAccess.mail)) {
+      throw const SignInFailure('Sign in to read this pilot’s mail.');
+    }
+  }
+
+  Future<MailFolders> mailFolders(Pilot pilot) async {
+    _checkMail(pilot);
+    final folders = await esi.mailFolders(await _validSession(pilot));
+    _checkMail(pilot);
+    return folders;
+  }
+
+  Future<MailPage> mailHeaders(Pilot pilot, {int? label, int? before}) async {
+    _checkMail(pilot);
+    final page = await esi.mailHeaders(
+      await _validSession(pilot),
+      label: label,
+      before: before,
+    );
+    _checkMail(pilot);
+    return page;
+  }
+
+  Future<Map<int, String>> mailNames(Iterable<MailHeader> rows) =>
+      esi.mailContacts({for (final header in rows) ?header.sender});
+
+  Future<({MailMessage message, Map<int, String> names})> mailMessage(
+    Pilot pilot,
+    MailHeader header,
+  ) async {
+    _checkMail(pilot);
+    final session = await _validSession(pilot);
+    final message = await esi.mailMessage(session, header);
+    final names = await esi.mailContacts({
+      ?header.sender,
+      for (final contact in message.recipients)
+        if (contact.kind != 'mailing_list') contact.id,
+    });
+    final lists = message.recipients.any((c) => c.kind == 'mailing_list')
+        ? await _optional(() => esi.mailingLists(session))
+        : null;
+    _checkMail(pilot);
+    return (message: message, names: {...names, ...?lists});
+  }
 
   Future<void> connectPlanets(Pilot pilot) =>
       _signIn(expected: pilot, pilotAccess: {PilotAccess.planets});
@@ -553,6 +607,7 @@ class CharacterRoster extends ChangeNotifier {
   Future<Map<Pilot, List<Training>>?> refreshQueues({
     bool headless = false,
     Map<Pilot, PlanetaryReport?>? planetUpdates,
+    Map<Pilot, MailPage?>? mailUpdates,
   }) async {
     if (!ready || busy || _disposed) return null;
     final results = <Pilot, List<Training>>{};
@@ -571,7 +626,8 @@ class CharacterRoster extends ChangeNotifier {
             final readPlanets = session.pilotAccess.contains(
               PilotAccess.planets,
             );
-            final (rows, fresh, report) = await (
+            final readMail = session.pilotAccess.contains(PilotAccess.mail);
+            final (rows, fresh, report, mail) = await (
               session.queueAccess
                   ? _loadQueue(session)
                   : Future<List<Training>?>.value(),
@@ -581,8 +637,15 @@ class CharacterRoster extends ChangeNotifier {
               planetUpdates != null && readPlanets
                   ? _optional(() => esi.planetary(session))
                   : Future<PlanetaryReport?>.value(),
+              mailUpdates != null && readMail
+                  ? _optional(() => esi.mailHeaders(session))
+                  : Future<MailPage?>.value(),
             ).wait;
             if (_cancelSync || _disposed) break;
+            if (readMail) mailUpdates?[entry.pilot] = mail;
+            if (!headless && mail != null) {
+              mailRevision[id] = (mailRevision[id] ?? 0) + 1;
+            }
             if (readPlanets) planetUpdates?[entry.pilot] = report;
             if (!headless && report != null) planetReports[id] = report;
             if (rows == null) continue;

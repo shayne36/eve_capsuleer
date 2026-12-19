@@ -9,12 +9,13 @@ import 'package:jose/jose.dart';
 
 import 'contract.dart';
 import 'industry_data.dart';
+import 'mail_data.dart';
 import 'planetary_data.dart';
 import 'isk.dart';
 
 const callback = 'eveauth-capsuleer://sso/callback';
 const newPilotNotice =
-    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies and corporation reports. Your corporation roles determine which reports you can view.';
+    'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail and corporation reports. Your corporation roles determine which reports you can view.';
 const skillsScope = 'esi-skills.read_skills.v1';
 const queueScope = 'esi-skills.read_skillqueue.v1';
 
@@ -26,7 +27,8 @@ enum PilotAccess {
   contracts('Contracts', 'esi-contracts.read_character_contracts.v1'),
   jobs('Industry jobs', 'esi-industry.read_character_jobs.v1'),
   mining('Mining ledger', 'esi-industry.read_character_mining.v1'),
-  planets('Planetary Industry', 'esi-planets.manage_planets.v1');
+  planets('Planetary Industry', 'esi-planets.manage_planets.v1'),
+  mail('EVE Mail', 'esi-mail.read_mail.v1');
 
   static const sheet = {fatigue, clones, implants};
   static const industry = {jobs, mining};
@@ -497,6 +499,10 @@ typedef WalletEntry = ({
 });
 typedef WalletPage = ({List<WalletEntry> entries, int? next});
 
+class _UnknownName extends StateError {
+  _UnknownName() : super('Unknown EVE ID');
+}
+
 class Esi {
   Esi(this.client);
   final http.Client client;
@@ -872,6 +878,7 @@ class Esi {
             body: jsonEncode(ids),
           )
           .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 404) throw _UnknownName();
       if (response.statusCode != 200) throw StateError('Name lookup failed');
       for (final row in jsonDecode(utf8.decode(response.bodyBytes)) as List) {
         _names[row['id'] as int] = row['name'] as String;
@@ -926,6 +933,75 @@ class Esi {
     final response = await _pilotResponse(session, resource, access);
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
+
+  final _missingContacts = <int>{};
+
+  Future<Map<int, String>> mailContacts(Set<int> ids) async {
+    // A single unavailable sender can cause a 404 for an entire name batch.
+    // Split only those batches and bound the work for a page of old mail.
+    var budget = 15;
+    final found = <int, String>{};
+    Future<void> resolve(List<int> batch) async {
+      if (batch.isEmpty || budget-- <= 0) return;
+      try {
+        final names = await skillNames(batch);
+        for (final id in batch) {
+          if (names[id] case final name?) found[id] = name;
+        }
+      } on _UnknownName {
+        if (batch.length == 1) {
+          _missingContacts.add(batch.single);
+          return;
+        }
+        final middle = batch.length ~/ 2;
+        await resolve(batch.sublist(0, middle));
+        await resolve(batch.sublist(middle));
+      } catch (_) {
+        // Avoid further requests on rate limits, timeouts and outages.
+        budget = 0;
+      }
+    }
+
+    await resolve([
+      for (final id in ids)
+        if (id > 0 && !_names.containsKey(id) && !_missingContacts.contains(id))
+          id,
+    ]);
+    return {for (final id in ids) id: ?(found[id] ?? _names[id])};
+  }
+
+  Future<MailPage> mailHeaders(
+    Session session, {
+    int? label,
+    int? before,
+  }) async {
+    final response = await _pilotResponse(session, 'mail', PilotAccess.mail, {
+      if (label != null) 'labels': label.toString(),
+      if (before != null) 'last_mail_id': before.toString(),
+    });
+    final rows = jsonDecode(utf8.decode(response.bodyBytes)) as List;
+    return MailPage.fromJson(rows, before: before);
+  }
+
+  Future<MailFolders> mailFolders(Session session) async =>
+      MailFolders.fromJson(
+        await _pilotData(session, 'mail/labels', PilotAccess.mail),
+      );
+
+  Future<Map<int, String>> mailingLists(Session session) async {
+    final rows =
+        await _pilotData(session, 'mail/lists', PilotAccess.mail) as List;
+    return {
+      for (final row in rows)
+        row['mailing_list_id'] as int: row['name'] as String,
+    };
+  }
+
+  Future<MailMessage> mailMessage(Session session, MailHeader header) async =>
+      MailMessage.fromJson(
+        header,
+        await _pilotData(session, 'mail/${header.id}', PilotAccess.mail),
+      );
 
   final _planetNames = <int, PlanetInfo>{};
 
