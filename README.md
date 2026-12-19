@@ -10,6 +10,8 @@ Previously saved characters keep their existing access. Use the prompts on indiv
 
 ## Home
 
+Home shows saved pilots and any cached details before sign-in finishes. It loads each pilot's skills and queue while the next pilot signs in. Character selection becomes available when the roster refresh finishes.
+
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
 On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social, Calendar, Database or Routes. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
@@ -197,7 +199,9 @@ For numbered locations, enable `esi-universe.read_structures.v1` in [CCP My Appl
 
 On each load and refresh, Assets checks every unresolved structure for a **last known system**. This includes new locations, pilots without structure permissions and locations skipped when EVE interrupts lookups. For authorized pilots, the app first checks systems EVE returned to that pilot during this session. For missing matches it downloads the [EVE Ref public structures directory](https://docs.everef.net/datasets/structures) and matches IDs locally. It sends no pilot credentials or inventory IDs to EVE Ref. The public directory is cached for six hours. Historical matches do not confirm current access. Search by system name or location ID. Unmatched locations keep their numeric ID.
 
-For large inventories, Assets shows page progress and groups stacks in the background. Search waits briefly for typing to pause. Leaving the tab stops further inventory page requests after the current page finishes.
+For large inventories, Assets shows page progress and groups stacks in the background. With more than 1,000 distinct item types, it uses the bundled item database for known types and asks EVE for the remaining names. Station and system lookups run alongside item lookups. If the database cannot load, EVE supplies the names.
+
+Search waits briefly for typing to pause. Leaving the tab stops further inventory page requests after the current page finishes. If you return during that request, the new view can restart the interrupted load.
 
 ## Corporations
 

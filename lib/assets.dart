@@ -10,6 +10,7 @@ import 'characters.dart';
 import 'eve_cache.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
+import 'item_catalog.dart';
 import 'item_database.dart';
 
 final _categoryIndex = zlib.decode(base64Decode(assetCategoryIndex));
@@ -34,6 +35,55 @@ typedef InventoryGroup = ({
   bool structure,
   List<InventoryLine> lines,
 });
+
+Future<({Map<int, String> names, bool missing})> inventoryNames(
+  Esi api,
+  List<Asset> items,
+) async {
+  final types = <int>{}, places = <int>{};
+  for (final item in items) {
+    types.add(item.type);
+    // Item and structure IDs must never go to the public names endpoint.
+    if (item.kind == 'station' || item.kind == 'solar_system') {
+      places.add(item.location);
+    }
+  }
+  final names = <int, String>{};
+  var missing = false;
+  Future<void> lookup(Set<int> ids) async {
+    if (ids.isEmpty) return;
+    try {
+      final resolved = await api.skillNames(ids);
+      for (final id in ids) {
+        final name = resolved[id];
+        if (name != null) names[id] = name;
+      }
+    } catch (_) {
+      missing = true;
+    }
+  }
+
+  Future<void> lookupTypes() async {
+    // A single names request holds 1,000 IDs. For larger lists use the
+    // bundled catalog and leave only unpublished or new types for ESI.
+    if (types.length > 1000) {
+      try {
+        final catalog = await ItemCatalog.load();
+        for (final type in types) {
+          final item = catalog.byId[type];
+          if (item != null) names[type] = item.name;
+        }
+        types.removeWhere(catalog.byId.containsKey);
+      } catch (_) {
+        // The inventory is still usable if the bundled index cannot load.
+      }
+    }
+    await lookup(types);
+  }
+
+  await (lookupTypes(), lookup(places)).wait;
+  return (names: names, missing: missing);
+}
 
 Future<List<InventoryGroup>> prepareInventory(
   List<Asset> items,
@@ -516,27 +566,13 @@ class _InventoryState extends State<_Inventory> {
         () => progress =
             'Looking up names for ${formatQuantity(items.length)} stacks…',
       );
-      // Only public type and station/system IDs belong in the names request.
-      final types = items.map((a) => a.type).toSet();
-      final places = items
-          .where((a) => a.kind == 'station' || a.kind == 'solar_system')
-          .map((a) => a.location)
-          .toSet();
-      final names = <int, String>{};
-      missingNames = false;
-      for (final ids in [types, places]) {
-        if (ids.isEmpty) continue;
-        try {
-          names.addAll(await widget.roster.esi.skillNames(ids));
-        } catch (_) {
-          missingNames = true;
-        }
-        if (!mounted) return;
-      }
+      final labels = await inventoryNames(widget.roster.esi, items);
+      if (!mounted) return;
+      missingNames = labels.missing;
       setState(
         () => progress = 'Organizing ${formatQuantity(items.length)} stacks…',
       );
-      final updated = await prepareInventory(items, names);
+      final updated = await prepareInventory(items, labels.names);
       if (!mounted) return;
       if (updated.any((g) => g.structure)) {
         // Let pilots browse while the individual structure requests finish.

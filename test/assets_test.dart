@@ -5,6 +5,7 @@ import 'package:http/testing.dart';
 import 'package:eve_capsuleer/assets.dart';
 import 'package:eve_capsuleer/characters.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
+import 'package:eve_capsuleer/item_catalog.dart';
 import 'package:eve_capsuleer/main.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,6 +93,52 @@ class InventoryEsi extends FakeEsi {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('large inventories resolve bundled types locally and only send public locations and unknown types', () async {
+    final catalog = await ItemCatalog.load();
+    final types = catalog.byId.keys.take(5000).toList();
+    const unknown = 99999999;
+    final stacks = List<Asset>.generate(
+      100000,
+      (i) => (
+        id: 1000000 + i,
+        type: i == 99999 ? unknown : types[i % types.length],
+        quantity: 1,
+        location: i == 99999 ? 9999999999 : 60000000 + i % 1000,
+        kind: i == 99999 ? 'item' : 'station',
+        flag: 'Hangar',
+        copy: false,
+      ),
+    );
+    final batches = <List<int>>[];
+    final api = Esi(
+      MockClient((request) async {
+        final ids = List<int>.from(jsonDecode(request.body));
+        batches.add(ids);
+        return http.Response(
+          jsonEncode([
+            for (final id in ids) {'id': id, 'name': 'ESI $id'},
+          ]),
+          200,
+        );
+      }),
+    );
+    final result = await inventoryNames(api, stacks);
+    expect(batches.length, 2);
+    expect(
+      batches.expand((b) => b),
+      unorderedEquals([unknown, for (var i = 0; i < 1000; i++) 60000000 + i]),
+    );
+    expect(result.missing, isFalse);
+    expect(result.names[types.first], catalog.byId[types.first]!.name);
+    expect(result.names[unknown], 'ESI $unknown');
+    expect(result.names.length, 6001);
+    final offline = Esi(MockClient((_) async => http.Response('', 503)));
+    final partial = await inventoryNames(offline, stacks);
+    expect(partial.missing, isTrue);
+    expect(partial.names.length, 5000);
+  });
+
   test('category lookup uses item type and leaves gaps uncategorized', () {
     expect(assetCategory(587), 'Ship');
     expect(assetCategory(34), 'Material');

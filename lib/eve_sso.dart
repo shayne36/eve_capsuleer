@@ -888,6 +888,7 @@ class Esi {
     }
     // Publish a single validated snapshot, never a mix of old and new pages.
     List<Asset>? downloaded;
+    var cancelledHere = false;
     Future<List<Asset>> parse(Uint8List bytes) async => bytes.length > 100000
         ? compute(_decodeInventory, bytes, debugLabel: 'Decode inventory')
         : _decodeInventory(bytes);
@@ -904,7 +905,10 @@ class Esi {
         } else {
           bytes.addByte(44);
         }
-        if (onPage?.call(page, pages) == false) throw _InventoryCancelled();
+        if (onPage?.call(page, pages) == false) {
+          cancelledHere = true;
+          throw _InventoryCancelled();
+        }
         bytes.add(response.bodyBytes);
       }
       bytes.addByte(93);
@@ -929,7 +933,10 @@ class Esi {
       if (response.statusCode != 200) throw StateError('Inventory unavailable');
       return downloaded ?? await parse(response.bodyBytes);
     } on _InventoryCancelled {
-      return const [];
+      // A new view may have joined the cache request just as the previous
+      // view closed. Only the owner of that cancellation should stop.
+      if (cancelledHere) return const [];
+      return assets(session, onPage: onPage);
     }
   }
 

@@ -63,6 +63,12 @@ Capsuleer shows Tranquility's status and player count on Home. Tap the row or op
 
 19. Verified the live Tranquility count and service reports on the emulator. Automated tests cover VIP access, maintenance, outages, stale counts, retry delays and pausing updates when the screen is hidden.
 
+## Performance checks
+
+On 19 December 2026, the Android emulator displayed the saved roster and kept inventory totals consistent between Locations, Categories and a return to Assets after switching tabs. The profile build completed these checks without the skipped-frame messages seen at debug startup. Physical device performance remains unverified.
+
+The simulated large inventory has 100,000 stacks across 1,000 stations, 5,000 bundled types and one unknown type. Public name lookups fell from seven requests to two. Tests also cover reopening Assets during a cancelled download and displaying saved pilots while sign-in is pending.
+
 ## Planned for the next release
 
 Add a full fitting editor so pilots can choose a hull and create their own ship fits from scratch in EVE Capsuleer.

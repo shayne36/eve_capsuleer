@@ -73,6 +73,46 @@ void main() {
   });
   tearDown(() => messenger.setMockMethodCallHandler(EveCache.channel, null));
 
+  test(
+    'quickly reopening Assets does not inherit a cancelled page request',
+    () async {
+      final session = (FakeSso()..assetPilots.add(1)).issue(1);
+      final pending = Completer<void>();
+      final sent = Completer<void>();
+      var calls = 0;
+      final api = Esi(
+        MockClient((request) async {
+          if (++calls == 1) {
+            sent.complete();
+            await pending.future;
+          }
+          return Response(
+            jsonEncode([
+              {
+                'item_id': 1,
+                'type_id': 34,
+                'quantity': 100,
+                'location_id': 60001,
+                'location_type': 'station',
+                'location_flag': 'Hangar',
+              },
+            ]),
+            200,
+          );
+        }),
+        cache: cache,
+      );
+      final first = api.assets(session, onPage: (_, _) => false);
+      await sent.future;
+      final reopened = api.assets(session, onPage: (_, _) => true);
+      pending.complete();
+      expect(await first, isEmpty);
+      expect((await reopened).single.quantity, 100);
+      expect((await api.assets(session)).single.quantity, 100);
+      expect(calls, 2);
+    },
+  );
+
   test('deduplicates overlapping reads, isolates pilots and honors page metadata and ESI expiry', () async {
     var calls = 0;
     Future<Response> send() async => Response(

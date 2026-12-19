@@ -189,7 +189,6 @@ class CharacterRoster extends ChangeNotifier {
         }),
       ),
     );
-    if (!_disposed && summaries.isNotEmpty) notifyListeners();
   }
 
   Future<void> clearCache() async {
@@ -950,26 +949,37 @@ class CharacterRoster extends ChangeNotifier {
   }
 
   Future<void> _fetchAll() async {
-    if (active == null) return;
+    if (active == null || _disposed) return;
     for (final pilot in pilots) {
       corporations[pilot.id] = esi.corporation(pilot.id);
     }
-    try {
-      await _fetch();
-    } on SignInFailure catch (failure) {
-      error = failure.message;
-    }
-    // Persist token rotations serially without promoting another pilot.
-    for (final entry in _entries.skip(1).toList()) {
-      if (_disposed) return;
+    // Show saved names and any local preview before waiting for sign-in.
+    notifyListeners();
+    Future<void>? activeSkills;
+    // Save rotated tokens serially, but let each pilot's ESI reads run
+    // while the next pilot signs in. Only the active sheet gates readiness.
+    for (final entry in _entries.toList()) {
+      if (_disposed) break;
       final id = entry.pilot.id;
       try {
-        _summarize(await _savedSession(entry));
-      } on SignInFailure {
-        summaries.remove(id);
-        _sessions.remove(id);
+        final session = await _savedSession(entry);
+        if (_disposed) break;
+        if (id == active?.id) {
+          activeSkills = _loadActive(session);
+        } else {
+          _summarize(session);
+        }
+      } on SignInFailure catch (failure) {
+        if (id == active?.id) {
+          error = failure.message;
+        } else {
+          summaries.remove(id);
+          _sessions.remove(id);
+        }
       }
+      if (!_disposed) notifyListeners();
     }
+    await activeSkills;
   }
 
   PilotSummary _summarize(Session session) {
@@ -1003,11 +1013,19 @@ class CharacterRoster extends ChangeNotifier {
       esi.cache?.saved[(pilot: id, key: 'skills')] ?? DateTime.now();
 
   Future<void> _fetch() async {
-    final entry = _entries.first;
-    final session = await _savedSession(entry);
+    await _loadActive(await _savedSession(_entries.first));
+  }
+
+  Future<void> _loadActive(Session session) async {
     final summary = _summarize(session);
     training = summary.queue;
-    sheet = await summary.sheet;
+    final result = await summary.sheet;
+    if (_disposed ||
+        active?.id != session.id ||
+        _sessions[session.id] != session) {
+      return;
+    }
+    sheet = result;
     if (sheet == null) {
       if (session.access.isNotEmpty && esi.cache == null) {
         _sessions.remove(session.id);

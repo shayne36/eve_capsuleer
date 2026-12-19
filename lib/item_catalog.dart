@@ -47,9 +47,16 @@ class ItemCatalog {
   // Share the parsed catalog between routes while letting Android reclaim it
   // after the last database or item screen closes.
   static WeakReference<ItemCatalog>? _last;
+  static Future<ItemCatalog>? _loading;
   static Future<ItemCatalog> load() async {
     final loaded = _last?.target;
     if (loaded != null) return loaded;
+    return _loading ??= _read().whenComplete(() {
+      _loading = null;
+    });
+  }
+
+  static Future<ItemCatalog> _read() async {
     final bytes = await rootBundle.load('assets/item_database.bin');
     final catalog = await compute(decode, bytes, debugLabel: 'Read item index');
     _last = WeakReference(catalog);

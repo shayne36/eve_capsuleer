@@ -284,6 +284,7 @@ class _PilotRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = roster.active == pilot;
     final summary = roster.summaries[pilot.id];
+    final loadingPilot = roster.busy && summary == null;
     final needsLogin = summary?.queue == null;
     return Material(
       color: active ? const Color(0xff182b3e) : _row,
@@ -369,8 +370,9 @@ class _PilotRow extends StatelessWidget {
                               builder: (context, snap) => Text(
                                 snap.data != null
                                     ? formatSkillPoints(snap.data!.total)
-                                    : snap.connectionState ==
-                                          ConnectionState.waiting
+                                    : loadingPilot ||
+                                          snap.connectionState ==
+                                              ConnectionState.waiting
                                     ? 'Loading SP…'
                                     : 'SP unavailable',
                                 style: const TextStyle(
@@ -415,7 +417,7 @@ class _PilotRow extends StatelessWidget {
                         request: summary.queue!,
                         esi: roster.esi,
                       ),
-                    if (!roster.hasHome(pilot))
+                    if (!loadingPilot && !roster.hasHome(pilot))
                       TextButton.icon(
                         style: TextButton.styleFrom(
                           minimumSize: const Size(0, 32),

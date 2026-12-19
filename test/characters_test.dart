@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -112,6 +113,31 @@ class FakeEsi extends Esi {
   ];
 }
 
+class _SlowLogin extends FakeSso {
+  final started = Completer<void>();
+  final resume = Completer<void>();
+  final refreshed = <int>[];
+
+  @override
+  Future<Session> refresh(int id, String token) async {
+    refreshed.add(id);
+    if (id == 1) {
+      started.complete();
+      await resume.future;
+    }
+    return super.refresh(id, token);
+  }
+}
+
+class _SlowSkills extends FakeEsi {
+  final resume = Completer<void>();
+  @override
+  Future<SkillSheet> skills(Session session) async {
+    if (session.id == 1) await resume.future;
+    return super.skills(session);
+  }
+}
+
 class _QueueFailure extends FakeEsi {
   @override
   Future<List<Training>> queue(Session session) async =>
@@ -119,6 +145,36 @@ class _QueueFailure extends FakeEsi {
 }
 
 void main() {
+  test('Home publishes saved pilots before sign-in and overlaps skill reads with the next login', () async {
+    FakeSso.saved([1, 2]);
+    final sso = _SlowLogin()..queuePilots.addAll([1, 2]);
+    final esi = _SlowSkills();
+    final roster = CharacterRoster(sso, esi);
+    addTearDown(roster.dispose);
+    final visible = <int>{};
+    final summaries = <int>{};
+    roster.addListener(() {
+      if (!roster.ready || !roster.busy) return;
+      visible.addAll(roster.pilots.map((p) => p.id));
+      summaries.addAll(roster.summaries.keys);
+    });
+    final loading = roster.load();
+    await sso.started.future;
+    final beforeLogin = visible.toList();
+    final firstRefresh = sso.refreshed.toList();
+    sso.resume.complete();
+    await Future<void>.delayed(Duration.zero);
+    final beforeSkills = summaries.toList();
+    esi.resume.complete();
+    await loading;
+    expect(beforeLogin, [1, 2]);
+    expect(firstRefresh, [1]);
+    expect(beforeSkills, [1, 2]);
+    expect(sso.refreshed, [1, 2]);
+    expect(roster.points, 100);
+    expect(roster.active?.id, 1);
+    expect((await roster.summaries[2]!.sheet)?.total, 200);
+  });
   test(
     'report access stays with the authorized pilot and corporation',
     () async {
