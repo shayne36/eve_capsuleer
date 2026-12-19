@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:eve_capsuleer/characters.dart';
+import 'package:eve_capsuleer/corporation_reports.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
 import 'package:eve_capsuleer/main.dart';
+import 'package:eve_capsuleer/wallet.dart';
 import 'package:eve_capsuleer/skills.dart';
 import 'package:eve_capsuleer/skill_level_boxes.dart';
 import 'package:eve_capsuleer/training.dart';
@@ -23,18 +25,149 @@ class _OfflineNames extends FakeEsi {
   }
 }
 
+class _WalletEsi extends FakeEsi {
+  @override
+  Future<num> walletBalance(Session session) async => 1234567.8;
+  @override
+  Future<WalletPage> walletPage(
+    Session session,
+    WalletFeed feed, {
+    int? cursor,
+  }) async => (
+    entries: [
+      (
+        id: cursor ?? 1,
+        date: DateTime.utc(2026),
+        title: feed == WalletFeed.transactions
+            ? 'Sold Tritanium'
+            : cursor == null
+            ? 'Bounty'
+            : 'Earlier payment',
+        amount: 500,
+        detail: '',
+      ),
+    ],
+    next: cursor == null ? 2 : null,
+  );
+}
+
 void main() {
+  testWidgets(
+    'wallet authorization, older entries, market activity and pilot isolation',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final sso = FakeSso();
+      final roster = CharacterRoster(sso, _WalletEsi());
+      addTearDown(roster.dispose);
+      await roster.load();
+      await roster.add();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: roster,
+              builder: (_, _) => WalletScreen(roster),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Authorize with EVE'));
+      await tester.pumpAndSettle();
+      expect(find.text('1,234,567.80 ISK'), findsOneWidget);
+      expect(find.text('Bounty'), findsOneWidget);
+      await tester.tap(find.text('Load older entries'));
+      await tester.pumpAndSettle();
+      expect(find.text('Earlier payment'), findsOneWidget);
+      await tester.tap(find.text('Transactions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sold Tritanium'), findsOneWidget);
+      expect(find.text('Bounty'), findsNothing);
+      sso.next = 2;
+      await roster.add();
+      await tester.pumpAndSettle();
+      expect(find.text('Sold Tritanium'), findsNothing);
+      expect(find.text('Authorize with EVE'), findsOneWidget);
+    },
+  );
+  testWidgets('switching pilots hides the previous corporation report', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final sso = FakeSso();
+    final roster = CharacterRoster(sso, FakeEsi());
+    addTearDown(roster.dispose);
+    await roster.load();
+    await roster.add();
+    sso.next = 2;
+    await roster.add();
+    final corp = await roster.corporations[2];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CorporationReports(roster, corp!, roster.pilots.toList()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Authorize with EVE'));
+    await tester.pumpAndSettle();
+    expect(find.text('Private data for Pilot 2'), findsOneWidget);
+    await tester.tap(find.text('Pilot 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pilot 1').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Private data for Pilot 2'), findsNothing);
+    expect(find.text('Authorize with EVE'), findsOneWidget);
+  });
+  testWidgets(
+    'Home restores both pilots, groups corporations and changes the active pilot',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'eve.characters.v1.test': '[{"id":1,"name":"Pilot 1","refresh":"token1"},{"id":2,"name":"Pilot 2","refresh":"token2"}]',
+      });
+      final sso = FakeSso()..queuePilots.addAll([1, 2]);
+      final roster = CharacterRoster(sso, FakeEsi());
+      addTearDown(roster.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: MainScreen(characters: roster)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('100 SP'), findsOneWidget);
+      expect(find.text('200 SP'), findsOneWidget);
+      expect(find.text('Example Corp'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Refresh pilots'));
+      await tester.pumpAndSettle();
+      expect(roster.active?.id, 1);
+      await tester.tap(find.text('Corporations'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2 saved pilots'), findsOneWidget);
+      await tester.tap(find.text('Example Corp'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilot 2'));
+      await tester.pumpAndSettle();
+      expect(roster.active?.id, 2);
+      await tester.tap(find.text('Characters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilot 1'), findsOneWidget);
+      expect(find.text('Pilot 2'), findsOneWidget);
+    },
+  );
+
   testWidgets('Home separates thousands in a saved pilot’s SP total', (
     tester,
   ) async {
     FlutterSecureStorage.setMockInitialValues({});
-    final roster = CharacterRoster(FakeSso()..next = 3277323, FakeEsi());
+    final sso = FakeSso()
+      ..next = 3277323
+      ..wallets.add(3277323);
+    final roster = CharacterRoster(sso, _WalletEsi());
     addTearDown(roster.dispose);
     await tester.pumpWidget(MaterialApp(home: MainScreen(characters: roster)));
     await tester.pumpAndSettle();
     await roster.add();
     await tester.pumpAndSettle();
-    expect(find.text('327,732,300 SP'), findsOneWidget);
+    final points = tester.getRect(find.text('327,732,300 SP'));
+    final wallet = tester.getRect(find.text('1,234,567.80 ISK'));
+    expect(points.bottom, lessThanOrEqualTo(wallet.top));
+    expect(points.left, wallet.left);
   });
 
   test('Only SP within the next level contributes to the sweep', () {

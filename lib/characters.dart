@@ -7,6 +7,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'eve_sso.dart';
 
 typedef Pilot = ({int id, String name});
+typedef PilotSummary = ({
+  Future<SkillSheet?> sheet,
+  Future<List<Training>?>? queue,
+  Future<HomeDetails>? details,
+});
 
 // The first entry is the active character. Only refresh tokens go to disk.
 class CharacterRoster extends ChangeNotifier {
@@ -16,7 +21,9 @@ class CharacterRoster extends ChangeNotifier {
   static const _vault = FlutterSecureStorage();
   String get _key => 'eve.characters.v1.${sso.clientId}';
   List<({Pilot pilot, String token})> _entries = [];
-  Session? _session;
+  final _sessions = <int, Session>{};
+  final summaries = <int, PilotSummary>{};
+  final corporations = <int, Future<Corporation?>>{};
   Iterable<Pilot> get pilots => _entries.map((e) => e.pilot);
   Pilot? get active => pilots.firstOrNull;
   bool get configured => sso.clientId.isNotEmpty;
@@ -68,7 +75,7 @@ class CharacterRoster extends ChangeNotifier {
       ];
     }
     ready = true;
-    if (active != null) await _fetch();
+    if (active != null) await _fetchAll();
   });
 
   Future<void> _save(List<({Pilot pilot, String token})> entries) async {
@@ -84,11 +91,14 @@ class CharacterRoster extends ChangeNotifier {
       );
     }
     if (entries.firstOrNull?.pilot.id != active?.id) {
-      _session = null;
       sheet = null;
       training = null;
     }
     _entries = entries;
+    final ids = pilots.map((p) => p.id).toSet();
+    _sessions.removeWhere((id, _) => !ids.contains(id));
+    summaries.removeWhere((id, _) => !ids.contains(id));
+    corporations.removeWhere((id, _) => !ids.contains(id));
   }
 
   Future<void> _remember(Session session) async {
@@ -96,24 +106,115 @@ class CharacterRoster extends ChangeNotifier {
       (pilot: (id: session.id, name: session.name), token: session.refresh),
       ..._entries.where((e) => e.pilot.id != session.id),
     ]);
-    _session = session;
+    _sessions[session.id] = session;
   }
 
   Future<void> add() => _signIn();
 
   Future<void> reconnect() => _signIn(expected: active);
+  Future<void> reconnectPilot(Pilot pilot) => _signIn(expected: pilot);
+  Future<void> connectHome(Pilot pilot) =>
+      _signIn(expected: pilot, homeDetails: true);
 
-  Future<void> _signIn({Pilot? expected}) => _run(() async {
+  bool hasWallet(Pilot pilot) => _sessions[pilot.id]?.walletAccess == true;
+  bool hasHome(Pilot pilot) => _sessions[pilot.id]?.homeAccess == true;
+  Future<void> connectWallet(Pilot pilot) =>
+      _signIn(expected: pilot, wallet: true);
+
+  Future<Session> walletSession(Pilot pilot) async {
+    if (active?.id != pilot.id || !hasWallet(pilot)) {
+      throw const SignInFailure('Sign in to access this wallet.');
+    }
+    return _validSession(pilot);
+  }
+
+  bool authorizedFor(Pilot pilot, CorpReport report) =>
+      _sessions[pilot.id]?.reports.contains(report) ?? false;
+
+  Future<void> authorizeReport(Pilot pilot, CorpReport report) =>
+      _signIn(expected: pilot, report: report);
+
+  Future<List<ReportRow>> readReport(
+    Pilot pilot,
+    int corporation,
+    CorpReport report,
+  ) async {
+    if (busy) {
+      throw const SignInFailure('Wait for the character refresh to finish.');
+    }
+    final cached = _sessions[pilot.id];
+    if (cached == null ||
+        !cached.reports.contains(report) ||
+        (await corporations[pilot.id])?.id != corporation) {
+      throw const SignInFailure(
+        'Refresh your characters and check corporation access.',
+      );
+    }
+    return esi.corporationReport(
+      await _validSession(pilot),
+      corporation,
+      report,
+    );
+  }
+
+  Future<Session> _validSession(Pilot pilot) async {
+    final cached = _sessions[pilot.id];
+    if (cached == null || busy) {
+      throw const SignInFailure('Pilot unavailable. Please retry.');
+    }
+    if (!cached.expiry.isAfter(
+      DateTime.now().add(const Duration(minutes: 1)),
+    )) {
+      await _run(() async {
+        final entry = _entries.firstWhere((e) => e.pilot.id == pilot.id);
+        await _renewSaved(await sso.refresh(pilot.id, entry.token));
+      });
+      if (error != null) throw SignInFailure(error!);
+    }
+    final session = _sessions[pilot.id];
+    if (session == null || busy) {
+      throw const SignInFailure('Pilot unavailable. Please retry.');
+    }
+    return session;
+  }
+
+  Future<void> _signIn({
+    Pilot? expected,
+    bool homeDetails = false,
+    bool wallet = false,
+    CorpReport? report,
+  }) => _run(() async {
     if (!ready || !configured) return;
-    final session = await sso.login();
+    final previous = _sessions[expected?.id];
+    final session = await sso.login(
+      homeDetails: homeDetails || previous?.homeAccess == true,
+      wallet: wallet || previous?.walletAccess == true,
+      reports: {...?previous?.reports, ?report},
+    );
     if (expected != null && session.id != expected.id) {
       throw SignInFailure(
         'Select ${expected.name} in EVE to reconnect this character.',
       );
     }
-    await _remember(session);
-    await _fetch();
+    if (expected != null && session.id != active?.id) {
+      await _renewSaved(session);
+      _summarize(session);
+    } else {
+      await _remember(session);
+      await _fetch();
+    }
   });
+
+  Future<void> _renewSaved(Session session) async {
+    await _save([
+      for (final row in _entries)
+        if (row.pilot.id == session.id)
+          (pilot: (id: session.id, name: session.name), token: session.refresh)
+        else
+          row,
+    ]);
+    _sessions[session.id] = session;
+  }
 
   Future<void> select(int id) => _run(() async {
     await _save([
@@ -130,23 +231,74 @@ class CharacterRoster extends ChangeNotifier {
   });
 
   Future<void> reload() => _run(_fetch);
+  Future<void> refreshHome() => _run(_fetchAll);
+
+  Future<void> _fetchAll() async {
+    if (active == null) return;
+    for (final pilot in pilots) {
+      corporations[pilot.id] = esi.corporation(pilot.id);
+    }
+    try {
+      await _fetch();
+    } on SignInFailure catch (failure) {
+      error = failure.message;
+    }
+    // Persist token rotations serially without promoting another pilot.
+    for (final entry in _entries.skip(1).toList()) {
+      if (_disposed) return;
+      final id = entry.pilot.id;
+      try {
+        var session = _sessions[id];
+        if (session == null ||
+            !session.expiry.isAfter(
+              DateTime.now().add(const Duration(minutes: 1)),
+            )) {
+          session = await sso.refresh(id, entry.token);
+          await _renewSaved(session);
+        }
+        _summarize(session);
+      } on SignInFailure {
+        summaries.remove(id);
+        _sessions.remove(id);
+      }
+    }
+  }
+
+  PilotSummary _summarize(Session session) {
+    corporations.putIfAbsent(session.id, () => esi.corporation(session.id));
+    return summaries[session.id] = (
+      sheet: _loadSheet(session),
+      queue: session.queueAccess ? _loadQueue(session) : null,
+      details: session.walletAccess ? esi.homeDetails(session) : null,
+    );
+  }
+
+  Future<SkillSheet?> _loadSheet(Session session) async {
+    try {
+      return await esi.skills(session);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> _fetch() async {
     sheet = null;
     training = null;
     final entry = _entries.first;
-    if (_session == null ||
-        !_session!.expiry.isAfter(
+    summaries.remove(entry.pilot.id);
+    final cached = _sessions[entry.pilot.id];
+    if (cached == null ||
+        !cached.expiry.isAfter(
           DateTime.now().add(const Duration(minutes: 1)),
         )) {
       await _remember(await sso.refresh(entry.pilot.id, entry.token));
     }
-    final session = _session!;
-    if (session.queueAccess) training = _loadQueue(session);
-    try {
-      sheet = await esi.skills(session);
-    } catch (_) {
-      _session = null;
+    final session = _sessions[entry.pilot.id]!;
+    final summary = _summarize(session);
+    training = summary.queue;
+    sheet = await summary.sheet;
+    if (sheet == null) {
+      _sessions.remove(session.id);
       error = 'Could not load skill points. Please retry.';
     }
   }

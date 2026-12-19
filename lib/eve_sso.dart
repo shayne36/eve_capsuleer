@@ -7,9 +7,42 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:jose/jose.dart';
 
+import 'isk.dart';
+
 const callback = 'eveauth-capsuleer://sso/callback';
 const skillsScope = 'esi-skills.read_skills.v1';
 const queueScope = 'esi-skills.read_skillqueue.v1';
+
+enum CorpReport {
+  members(
+    'Members',
+    'members',
+    'esi-corporations.read_corporation_membership.v1',
+    'Corporation member',
+  ),
+  wallets(
+    'Wallet balances',
+    'wallets',
+    'esi-wallet.read_corporation_wallets.v1',
+    'Accountant or Junior Accountant',
+  ),
+  divisions(
+    'Division names',
+    'divisions',
+    'esi-corporations.read_divisions.v1',
+    'Director',
+  );
+
+  const CorpReport(this.title, this.path, this.scope, this.role);
+  final String title, path, scope, role;
+}
+
+const walletScope = 'esi-wallet.read_character_wallet.v1';
+const homeScopes = [
+  walletScope,
+  'esi-location.read_location.v1',
+  'esi-location.read_ship_type.v1',
+];
 const _login = 'https://login.eveonline.com';
 const _headers = {'User-Agent': 'EVE Capsuleer/1.0 (Android)'};
 
@@ -25,6 +58,9 @@ typedef Session = ({
   String refresh,
   DateTime expiry,
   bool queueAccess,
+  bool homeAccess,
+  bool walletAccess,
+  Set<CorpReport> reports,
 });
 
 String _encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
@@ -54,7 +90,11 @@ class EveSso {
   final String clientId;
   final Future<String> Function(Uri) openBrowser;
 
-  Future<Session> login() async {
+  Future<Session> login({
+    bool homeDetails = false,
+    bool wallet = false,
+    Set<CorpReport> reports = const {},
+  }) async {
     if (clientId.isEmpty) throw StateError('Missing client ID');
     final verifier = _randomValue();
     final state = _randomValue();
@@ -63,7 +103,13 @@ class EveSso {
         'response_type': 'code',
         'client_id': clientId,
         'redirect_uri': callback,
-        'scope': '$skillsScope $queueScope',
+        'scope': [
+          skillsScope,
+          queueScope,
+          if (homeDetails) ...homeScopes,
+          if (wallet && !homeDetails) walletScope,
+          for (final report in reports) report.scope,
+        ].join(' '),
         'state': state,
         'code_challenge_method': 'S256',
         'code_challenge': _encode(sha256.convert(ascii.encode(verifier)).bytes),
@@ -93,8 +139,13 @@ class EveSso {
     if (params.containsKey('error') ||
         params['code']?.length != 1 ||
         params['code']!.single.isEmpty) {
+      if (params['error']?.contains('invalid_scope') == true) {
+        throw const SignInFailure(
+          'Check that the requested permissions are enabled in CCP My Applications.',
+        );
+      }
       throw const SignInFailure(
-        'EVE did not grant access. Approve read-only access to skills and the training queue.',
+        'EVE did not grant access. Sign in again to approve the requested read-only permissions.',
       );
     }
     final session = await _exchange({
@@ -107,6 +158,21 @@ class EveSso {
     if (!session.queueAccess) {
       throw const SignInFailure(
         'Training queue access was not granted. Check esi-skills.read_skillqueue.v1 in CCP and sign in again.',
+      );
+    }
+    if (homeDetails && !session.homeAccess) {
+      throw const SignInFailure(
+        'EVE did not grant wallet, location and ship access. Check the CCP application permissions.',
+      );
+    }
+    if (wallet && !session.walletAccess) {
+      throw const SignInFailure(
+        'EVE did not grant wallet access. Check the CCP application permissions.',
+      );
+    }
+    if (!session.reports.containsAll(reports)) {
+      throw const SignInFailure(
+        'EVE did not grant the requested corporation permissions. Check the CCP registration.',
       );
     }
     return session;
@@ -232,6 +298,12 @@ class EveSso {
       refresh: refresh,
       expiry: claims.expiry!,
       queueAccess: granted.contains(queueScope),
+      homeAccess: homeScopes.every(granted.contains),
+      walletAccess: granted.contains(walletScope),
+      reports: {
+        for (final r in CorpReport.values)
+          if (granted.contains(r.scope)) r,
+      },
     );
   }
 
@@ -277,6 +349,32 @@ typedef Training = ({
   DateTime? finish,
 });
 
+typedef Corporation = ({
+  int id,
+  String name,
+  String ticker,
+  int members,
+  String? ceo,
+  String? alliance,
+  String? founded,
+  num? iskTax,
+  num? lpTax,
+  bool npc,
+});
+typedef ReportRow = ({String label, String? value, num? balance});
+typedef HomeDetails = ({num? balance, String? location, String? ship});
+
+enum WalletFeed { journal, transactions }
+
+typedef WalletEntry = ({
+  int id,
+  DateTime date,
+  String title,
+  num? amount,
+  String detail,
+});
+typedef WalletPage = ({List<WalletEntry> entries, int? next});
+
 class Esi {
   Esi(this.client);
   final http.Client client;
@@ -286,6 +384,233 @@ class Esi {
     'X-Compatibility-Date': '2026-12-17',
   };
   final _names = <int, String>{};
+
+  Future<Corporation?> corporation(int pilot) async {
+    Future<Map<String, dynamic>> get(String path) async => _read(
+      await client
+          .get(Uri.https('esi.evetech.net', path), headers: _esiHeaders)
+          .timeout(const Duration(seconds: 12)),
+    );
+    try {
+      final id = (await get('/characters/$pilot'))['corporation_id'] as int;
+      final corp = await get('/corporations/$id');
+      final ceo = corp['ceo_id'] as int?;
+      final alliance = corp['alliance_id'] as int?;
+      final rates = corp['tax_rates'] as Map?;
+      Map<int, String> names = {};
+      if (ceo != null || alliance != null) {
+        try {
+          names = await skillNames([?ceo, ?alliance]);
+        } catch (_) {
+          // Preserve the public profile if the names endpoint is offline.
+        }
+      }
+      return (
+        id: id,
+        name: corp['name'] as String,
+        ticker: corp['ticker'] as String,
+        members: corp['member_count'] as int,
+        ceo: ceo == null ? null : names[ceo] ?? 'Pilot #$ceo',
+        alliance: alliance == null
+            ? null
+            : names[alliance] ?? 'Alliance #$alliance',
+        founded: (corp['date_founded'] as String?)?.split('T').first,
+        iskTax: rates?['isk'] as num?,
+        lpTax: rates?['loyalty_point'] as num?,
+        npc: corp['type'] == 'npc_owned',
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<ReportRow>> corporationReport(
+    Session session,
+    int id,
+    CorpReport report,
+  ) async {
+    if (!session.reports.contains(report)) {
+      throw const SignInFailure('Sign in to authorize this report.');
+    }
+    final response = await client
+        .get(
+          Uri.https('esi.evetech.net', '/corporations/$id/${report.path}'),
+          headers: {
+            ..._esiHeaders,
+            'Authorization': 'Bearer ${session.access}',
+          },
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 403) {
+      throw SignInFailure(
+        'EVE denied access for ${session.name}. Required access is ${report.role}.',
+      );
+    }
+    if (response.statusCode == 401) {
+      throw const SignInFailure(
+        'Your EVE authorization expired. Sign in again.',
+      );
+    }
+    if (response.statusCode != 200) {
+      throw const SignInFailure(
+        'Corporation data is unavailable. Please retry.',
+      );
+    }
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    switch (report) {
+      case CorpReport.members:
+        final ids = (data as List).cast<int>();
+        Map<int, String> names = {};
+        try {
+          names = await skillNames(ids);
+        } catch (_) {
+          // The authorized member IDs remain useful without a name lookup.
+        }
+        return <ReportRow>[
+          for (final pilot in ids)
+            (
+              label: names[pilot] ?? 'Pilot #$pilot',
+              value: null,
+              balance: null,
+            ),
+        ]..sort(
+          (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
+        );
+      case CorpReport.wallets:
+        return <ReportRow>[
+          for (final row in data as List)
+            (
+              label: 'Division ${row['division']}',
+              value: null,
+              balance: row['balance'] as num,
+            ),
+        ]..sort((a, b) => a.label.compareTo(b.label));
+      case CorpReport.divisions:
+        return [
+          for (final kind in ['hangar', 'wallet'])
+            for (final row in data[kind] as List? ?? [])
+              (
+                label:
+                    '${kind == 'hangar' ? 'Hangar' : 'Wallet'} ${row['division']}',
+                value: row['name'] as String?,
+                balance: null,
+              ),
+        ];
+    }
+  }
+
+  Future<http.Response> _wallet(
+    Session session,
+    String path, [
+    Map<String, String>? query,
+  ]) async {
+    if (!session.walletAccess) {
+      throw const SignInFailure('Sign in to access this wallet.');
+    }
+    final response = await _character(session, path, query);
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const SignInFailure('Wallet access expired. Reconnect this pilot.');
+    }
+    if (response.statusCode != 200) throw StateError('Wallet unavailable');
+    return response;
+  }
+
+  Future<num> walletBalance(Session session) async =>
+      jsonDecode((await _wallet(session, 'wallet')).body) as num;
+
+  Future<WalletPage> walletPage(
+    Session session,
+    WalletFeed feed, {
+    int? cursor,
+  }) async {
+    final journal = feed == WalletFeed.journal;
+    final response = await _wallet(session, 'wallet/${feed.name}', {
+      if (journal)
+        'page': '${cursor ?? 1}'
+      else if (cursor != null)
+        'from_id': '$cursor',
+    });
+    final rows = (jsonDecode(utf8.decode(response.bodyBytes)) as List)
+        .cast<Map<String, dynamic>>();
+    Map<int, String> names = {};
+    if (!journal && rows.isNotEmpty) {
+      try {
+        names = await skillNames(rows.map((r) => r['type_id'] as int));
+      } catch (_) {
+        // Keep market history available if public type names are offline.
+      }
+    }
+    final entries = rows.map<WalletEntry>((r) {
+      final date = DateTime.parse(r['date']).toUtc();
+      if (journal) {
+        final type = (r['ref_type'] as String).replaceAll('_', ' ');
+        return (
+          id: r['id'] as int,
+          date: date,
+          title: type[0].toUpperCase() + type.substring(1),
+          amount: r['amount'] as num?,
+          detail: [
+            r['description'],
+            r['reason'],
+            if (r['balance'] != null) 'Balance ${formatIsk(r['balance'])}',
+          ].whereType<String>().where((s) => s.isNotEmpty).join('\n'),
+        );
+      }
+      final buy = r['is_buy'] as bool;
+      final unit = r['unit_price'] as num;
+      final quantity = r['quantity'] as int;
+      final item = names[r['type_id']] ?? 'Type #${r['type_id']}';
+      return (
+        id: r['transaction_id'] as int,
+        date: date,
+        title: '${buy ? "Bought" : "Sold"} $item',
+        amount: (buy ? -unit : unit) * quantity,
+        detail: '$quantity × ${formatIsk(unit)}',
+      );
+    }).toList()..sort((a, b) => b.date.compareTo(a.date));
+    int? next;
+    if (journal) {
+      final count = response.headers.entries
+          .where((h) => h.key.toLowerCase() == 'x-pages')
+          .firstOrNull;
+      final pages = int.tryParse(count?.value ?? '') ?? 1;
+      if ((cursor ?? 1) < pages) next = (cursor ?? 1) + 1;
+    } else if (entries.isNotEmpty) {
+      final oldest = entries.map((e) => e.id).reduce(min);
+      if (cursor == null || oldest < cursor) next = oldest;
+    }
+    return (entries: entries, next: next);
+  }
+
+  Future<HomeDetails> homeDetails(Session session) async {
+    if (!session.walletAccess) throw StateError('Missing Home access');
+    Future<T?> safely<T>(Future<T> Function() action) async {
+      try {
+        return await action();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final wallet = safely(() => walletBalance(session));
+    if (!session.homeAccess) {
+      return (balance: await wallet, location: null, ship: null);
+    }
+    final location = safely(() async {
+      final data = _read(await _character(session, 'location'));
+      final system = data['solar_system_id'] as int;
+      final station = data['station_id'] as int?;
+      final names = await skillNames([system, ?station]);
+      return names[station] ?? names[system] ?? 'System #$system';
+    });
+    final ship = safely(() async {
+      final data = _read(await _character(session, 'ship'));
+      final type = data['ship_type_id'] as int;
+      final label = (await skillNames([type]))[type];
+      return label ?? data['ship_name'] as String;
+    });
+    return (balance: await wallet, location: await location, ship: await ship);
+  }
 
   Future<Map<int, String>> skillNames(Iterable<int> skillIds) async {
     final missing = skillIds.toSet().difference(_names.keys.toSet()).toList();
@@ -306,10 +631,15 @@ class Esi {
     return _names;
   }
 
-  Future<http.Response> _character(Session session, String resource) {
+  Future<http.Response> _character(
+    Session session,
+    String resource, [
+    Map<String, String>? query,
+  ]) {
     final url = Uri.https(
       'esi.evetech.net',
       '/characters/${session.id}/$resource',
+      query,
     );
     return client
         .get(

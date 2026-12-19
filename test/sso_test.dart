@@ -12,8 +12,10 @@ void main() {
   late EveSso sso;
   late JsonWebKey signer;
   late String challenge;
+  late String requestedScopes;
   late Map<String, dynamic> claims;
   setUp(() {
+    requestedScopes = '$skillsScope $queueScope';
     signer = key;
     claims = {
       'sub': 'CHARACTER:EVE:42',
@@ -80,7 +82,7 @@ void main() {
         expect(url.path, '/v2/oauth/authorize');
         final p = url.queryParameters;
         expect(p['redirect_uri'], 'eveauth-capsuleer://sso/callback');
-        expect(p['scope'], '$skillsScope $queueScope');
+        expect(p['scope'], requestedScopes);
         expect(p['code_challenge_method'], 'S256');
         challenge = p['code_challenge']!;
         return '$callback?code=one&state=${p['state']}';
@@ -104,6 +106,200 @@ void main() {
       expect((await sso.refresh(42, 'old')).queueAccess, isFalse);
     },
   );
+  test(
+    'Home details require consent and keep credentials off public requests',
+    () async {
+      final basic = await sso.login();
+      expect(basic.homeAccess, isFalse);
+      requestedScopes = [skillsScope, queueScope, ...homeScopes].join(' ');
+      await expectLater(
+        sso.login(homeDetails: true),
+        throwsA(isA<SignInFailure>()),
+      );
+      claims['scp'] = [skillsScope, queueScope, ...homeScopes];
+      final session = await sso.login(homeDetails: true);
+      final esi = Esi(
+        MockClient((request) async {
+          final path = request.url.path;
+          if (path.startsWith('/characters/42/')) {
+            expect(
+              request.headers['Authorization'],
+              'Bearer ${session.access}',
+            );
+          } else {
+            expect(request.headers.containsKey('Authorization'), isFalse);
+          }
+          return switch (path) {
+            '/characters/42' => Response('{"corporation_id":87}', 200),
+            '/corporations/87' => Response(
+              '{"name":"Test Corp","ticker":"TC","member_count":6}',
+              200,
+            ),
+            '/characters/42/wallet' => Response('123456.78', 200),
+            '/characters/42/ship' => Response('{"ship_type_id":123}', 200),
+            '/characters/42/location' => Response(
+              '{"solar_system_id":456}',
+              200,
+            ),
+            '/universe/names' => Response(
+              '[{"id":456,"name":"Jita"},{"id":123,"name":"Rifter"}]',
+              200,
+            ),
+            _ => fail('Unexpected request'),
+          };
+        }),
+      );
+      expect((await esi.corporation(42))?.name, 'Test Corp');
+      await expectLater(esi.homeDetails(basic), throwsStateError);
+      expect(await esi.homeDetails(session), (
+        balance: 123456.78,
+        location: 'Jita',
+        ship: 'Rifter',
+      ));
+    },
+  );
+  test('wallet-only consent, journal pages and transaction cursors', () async {
+    final basic = await sso.login();
+    requestedScopes = '$skillsScope $queueScope $walletScope';
+    await expectLater(sso.login(wallet: true), throwsA(isA<SignInFailure>()));
+    claims['scp'] = requestedScopes.split(' ');
+    final session = await sso.login(wallet: true);
+    expect(session.homeAccess, isFalse);
+    final seen = <String>[];
+    final esi = Esi(
+      MockClient((request) async {
+        final path = request.url.path;
+        seen.add(request.url.query);
+        if (path == '/universe/names') {
+          expect(request.headers.containsKey('Authorization'), isFalse);
+          return Response('[{"id":34,"name":"Tritanium"}]', 200);
+        }
+        expect(request.headers['Authorization'], 'Bearer ${session.access}');
+        const date = '2026-01-01T11:00:00Z';
+        if (path == '/characters/42/wallet') return Response('1234.56', 200);
+        if (path.endsWith('/journal')) {
+          return Response(
+            '[{"date":"$date","id":12,"amount":-5,"ref_type":"market_tax","balance":30}]',
+            200,
+            headers: {'X-Pages': '2'},
+          );
+        }
+        if (request.url.query.isNotEmpty) return Response('[]', 200);
+        return Response(
+          '[{"date":"$date","transaction_id":17,"type_id":34,"is_buy":true,"quantity":3,"unit_price":2.5},{"date":"2026-01-02T11:00:00Z","transaction_id":18,"type_id":34,"is_buy":false,"quantity":2,"unit_price":6}]',
+          200,
+        );
+      }),
+    );
+    await expectLater(esi.walletBalance(basic), throwsA(isA<SignInFailure>()));
+    expect(seen, isEmpty);
+    expect((await esi.homeDetails(session)).balance, 1234.56);
+    final journal = await esi.walletPage(session, WalletFeed.journal);
+    expect(journal.entries.single.detail, 'Balance 30.00 ISK');
+    expect(journal.next, 2);
+    expect(
+      (await esi.walletPage(
+        session,
+        WalletFeed.journal,
+        cursor: journal.next,
+      )).next,
+      isNull,
+    );
+    final trades = await esi.walletPage(session, WalletFeed.transactions);
+    expect(trades.entries.first.title, 'Sold Tritanium');
+    expect(trades.entries.map((e) => e.amount), [12, -7.5]);
+    expect(trades.next, 17);
+    expect(
+      (await esi.walletPage(
+        session,
+        WalletFeed.transactions,
+        cursor: trades.next,
+      )).next,
+      isNull,
+    );
+    expect(seen, containsAll(['page=1', 'page=2', 'from_id=17']));
+  });
+  test('corporation scopes are verified and only the selected pilot can read reports', () async {
+    final basic = await sso.login();
+    final access = CorpReport.values.toSet();
+    requestedScopes = [
+      skillsScope,
+      queueScope,
+      for (final r in access) r.scope,
+    ].join(' ');
+    await expectLater(
+      sso.login(reports: access),
+      throwsA(isA<SignInFailure>()),
+    );
+    claims['scp'] = requestedScopes.split(' ');
+    final session = await sso.login(reports: access);
+    expect(session.reports, access);
+    var requests = 0;
+    final esi = Esi(
+      MockClient((request) async {
+        requests++;
+        if (request.url.path == '/universe/names') {
+          expect(request.headers.containsKey('Authorization'), isFalse);
+          return Response(
+            '[{"id":11,"name":"Zed"},{"id":12,"name":"Ada"}]',
+            200,
+          );
+        }
+        expect(request.headers['Authorization'], 'Bearer ${session.access}');
+        return switch (request.url.path) {
+          '/corporations/87/members' => Response('[11,12]', 200),
+          '/corporations/87/wallets' => Response(
+            '[{"division":1,"balance":1234.56}]',
+            200,
+          ),
+          '/corporations/87/divisions' => Response(
+            '{"wallet":[{"division":1,"name":"Operations"}]}',
+            200,
+          ),
+          _ => Response('server detail', 403),
+        };
+      }),
+    );
+    await expectLater(
+      esi.corporationReport(basic, 87, CorpReport.members),
+      throwsA(isA<SignInFailure>()),
+    );
+    expect(requests, 0);
+    expect(
+      (await esi.corporationReport(
+        session,
+        87,
+        CorpReport.members,
+      )).map((r) => r.label),
+      ['Ada', 'Zed'],
+    );
+    expect(
+      (await esi.corporationReport(
+        session,
+        87,
+        CorpReport.wallets,
+      )).single.balance,
+      1234.56,
+    );
+    expect(
+      (await esi.corporationReport(
+        session,
+        87,
+        CorpReport.divisions,
+      )).single.value,
+      'Operations',
+    );
+    await expectLater(
+      esi.corporationReport(session, 88, CorpReport.wallets),
+      throwsA(
+        isA<SignInFailure>().having(
+          (e) => e.message,
+          'safe message',
+          allOf(contains('Accountant'), isNot(contains('server detail'))),
+        ),
+      ),
+    );
+  });
   test('automatic queue access, authenticated route and ordering', () async {
     final session = await sso.login();
     expect(session.queueAccess, isTrue);

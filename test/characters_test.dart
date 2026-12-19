@@ -8,6 +8,8 @@ class FakeSso extends EveSso {
   FakeSso() : super(Client(), clientId: 'test');
   int next = 1;
   final queuePilots = <int>{};
+  final wallets = <int>{};
+  final access = <int, Set<CorpReport>>{};
   Session issue(int id) => (
     id: id,
     name: 'Pilot $id',
@@ -15,10 +17,19 @@ class FakeSso extends EveSso {
     refresh: 'token$id',
     expiry: DateTime.now().add(const Duration(minutes: 10)),
     queueAccess: queuePilots.contains(id),
+    homeAccess: false,
+    walletAccess: wallets.contains(id),
+    reports: access[id] ?? const {},
   );
   @override
-  Future<Session> login() async {
+  Future<Session> login({
+    bool homeDetails = false,
+    bool wallet = false,
+    Set<CorpReport> reports = const {},
+  }) async {
     queuePilots.add(next);
+    if (wallet) wallets.add(next);
+    access[next] = reports;
     return issue(next);
   }
 
@@ -31,6 +42,27 @@ class FakeSso extends EveSso {
 
 class FakeEsi extends Esi {
   FakeEsi() : super(Client());
+  @override
+  Future<List<ReportRow>> corporationReport(
+    Session session,
+    int id,
+    CorpReport report,
+  ) async => [
+    (label: 'Private data for ${session.name}', value: null, balance: null),
+  ];
+  @override
+  Future<Corporation?> corporation(int pilot) async => (
+    id: 77,
+    name: 'Example Corp',
+    ticker: 'EX',
+    members: 30,
+    ceo: 'CEO Example',
+    alliance: null,
+    founded: '2020-01-01',
+    iskTax: 5,
+    lpTax: 0,
+    npc: false,
+  );
   @override
   Future<SkillSheet> skills(Session session) async => (
     total: session.id * 100,
@@ -54,6 +86,36 @@ class _QueueFailure extends FakeEsi {
 }
 
 void main() {
+  test(
+    'report access stays with the authorized pilot and corporation',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final sso = FakeSso();
+      final roster = CharacterRoster(sso, FakeEsi());
+      await roster.load();
+      await roster.add();
+      final one = roster.active!;
+      sso.next = 2;
+      await roster.add();
+      await roster.authorizeReport(one, CorpReport.members);
+      expect(roster.error, contains('Select Pilot 1'));
+      expect(roster.authorizedFor(one, CorpReport.members), isFalse);
+      sso.next = 1;
+      await roster.authorizeReport(one, CorpReport.members);
+      await roster.authorizeReport(one, CorpReport.divisions);
+      expect(roster.active?.id, 2);
+      expect(roster.authorizedFor(one, CorpReport.members), isTrue);
+      expect(roster.authorizedFor(roster.active!, CorpReport.members), isFalse);
+      await expectLater(
+        roster.readReport(one, 78, CorpReport.members),
+        throwsA(isA<SignInFailure>()),
+      );
+      expect(
+        (await roster.readReport(one, 77, CorpReport.members)).single.label,
+        'Private data for Pilot 1',
+      );
+    },
+  );
   test(
     'switching pilots clears the previous queue and restores access',
     () async {

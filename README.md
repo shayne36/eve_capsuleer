@@ -2,6 +2,32 @@
 
 This standalone Flutter app opens in demo mode until you add a character. The Android sign-in flow uses the system browser, OAuth 2.0 with PKCE, and CCP's ESI skills endpoint. No dedicated server is needed.
 
+## Home
+
+**Characters** lists saved pilots with their portraits, corporations, skill points and training status. Tap a pilot to make them active. Tap the active pilot to open Skills and expand the queue. **Corporations** groups the saved pilots by their current corporation. Pull down or tap refresh to update the roster.
+
+To include balances, location and ship type, enable `esi-wallet.read_character_wallet.v1`, `esi-location.read_location.v1` and `esi-location.read_ship_type.v1` alongside the two skills permissions in [CCP My Applications](https://developers.eveonline.com/applications). Tap **Wallet, location & ship** on a pilot and approve access for that same pilot. These additional permissions are not required for ordinary sign-in. Home shows a station name when available, otherwise the solar system.
+
+## Personal wallet
+
+Choose a character on Home and open **Wallet**. If prompted, tap **Authorize with EVE** and select that same character. The app registration needs `esi-wallet.read_character_wallet.v1` in [CCP My Applications](https://developers.eveonline.com/applications). Pilots who already approved Home details can use Wallet immediately. Wallet access alone also shows the balance on Home and leaves location and ship access optional.
+
+**Journal** lists credits and debits with descriptions and resulting balances when supplied. **Transactions** shows market purchases and sales with quantities, unit prices and signed totals before fees. Times are UTC. Pull down to refresh or tap **Load older entries** at the bottom of a list. Wallet history stays in memory only.
+
+## Corporations
+
+On **Home → Corporations**, each profile shows the ticker, member count, saved pilots, CEO, alliance, founding date and tax rates when available. Public details require no extra permissions.
+
+Expand a player corporation and tap **Corporation reports**. Select a saved member and a report. Tap **Authorize with EVE** and sign in as the selected pilot. EVE Capsuleer uses [EVE SSO](https://developers.eveonline.com/docs/services/sso/) for read-only access. No legacy corporation key is needed. The app registration owner must enable each desired permission in [CCP My Applications](https://developers.eveonline.com/applications).
+
+| Report | Required access | ESI permission |
+| --- | --- | --- |
+| Members | Corporation member | `esi-corporations.read_corporation_membership.v1` |
+| Wallet balances | Accountant or Junior Accountant | `esi-wallet.read_corporation_wallets.v1` |
+| Division names | Director | `esi-corporations.read_divisions.v1` |
+
+Use **Load report** for a previously authorized pilot. EVE checks access on each request. Switching pilots or reports clears the displayed results.
+
 ## Skills
 
 Expand a category to see its skills and their levels. Search by category, skill name or ID. Category counts and SP totals reflect the selected view and search. New skill IDs without a known group appear under **Other skills**.
@@ -26,7 +52,7 @@ The training order includes missing prerequisites and counts shared levels once.
 
 Each queue entry shows five boxes. Cyan shows completed levels, and an amber outline marks the target. Only the level currently training pulses. With reduced motion enabled it stays highlighted.
 
-Every sign-in requests read-only access to skills and the training queue. The app loads the active pilot's queue automatically at startup, after sign-in, when switching pilots and on refresh. Pilots saved before queue access was granted can still see their skills. Tap **Sign in** on the training card on Home or Skills and select the same pilot to approve queue access once.
+Every sign-in requests read-only access to skills and the training queue. The app loads all saved pilots at startup and on Home refresh. Signing in, switching pilots or refreshing Skills loads that pilot's queue. Pilots saved before queue access was granted can still see their skills. Tap **Sign in** on Home or Skills and select the same pilot to approve queue access once.
 
 On Home or Skills, expand the training card to see upcoming levels and remaining queue time. The progress bar shows elapsed time in the current training interval. Countdowns use the device clock and the latest schedule returned by ESI. Refresh after changing the queue in EVE or when the schedule ends. Entries without a finish time appear as paused or unscheduled.
 

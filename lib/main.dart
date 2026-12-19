@@ -5,9 +5,9 @@ import 'characters.dart';
 import 'eve_sso.dart';
 import 'manage_characters.dart';
 import 'skills.dart';
-import 'skill_level_boxes.dart';
+import 'dashboard.dart';
+import 'wallet.dart';
 import 'queue_tools.dart';
-import 'training.dart';
 
 void main() {
   runApp(const EveCapsuleer());
@@ -74,22 +74,63 @@ class _MainScreenState extends State<MainScreen> {
     final pages = [
       ListenableBuilder(
         listenable: characters,
-        builder: (context, _) => Dashboard(characters),
+        builder: (context, _) => Dashboard(
+          characters,
+          onOpenSkills: () => setState(() => selectedIndex = 1),
+        ),
       ),
       ListenableBuilder(
         listenable: characters,
         builder: (context, _) =>
             SkillsScreen(characters, key: ValueKey(characters.active?.id)),
       ),
-      const PlaceholderScreen(title: 'Wallet and Transactions'),
+      ListenableBuilder(
+        listenable: characters,
+        builder: (context, _) => WalletScreen(characters),
+      ),
       const PlaceholderScreen(title: 'Character Assets'),
       MoreScreen(characters),
     ];
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: selectedIndex == 0 ? homeBar : null,
+        leading: selectedIndex == 0
+            ? IconButton(
+                tooltip: 'More options',
+                icon: const Icon(Icons.menu),
+                onPressed: () => setState(() => selectedIndex = 4),
+              )
+            : null,
         title: Text(titles[selectedIndex]),
         actions: [
+          if (selectedIndex == 0) ...[
+            IconButton(
+              tooltip: 'Manage characters',
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Manage Characters')),
+                    body: ManageCharacters(characters),
+                  ),
+                ),
+              ),
+            ),
+            ListenableBuilder(
+              listenable: characters,
+              builder: (context, _) => IconButton(
+                tooltip: 'Refresh pilots',
+                icon: const Icon(Icons.refresh),
+                onPressed: characters.busy
+                    ? null
+                    : characters.ready
+                    ? characters.refreshHome
+                    : characters.load,
+              ),
+            ),
+          ],
           if (selectedIndex == 1)
             IconButton(
               tooltip: 'Skill plans',
@@ -122,104 +163,6 @@ class _MainScreenState extends State<MainScreen> {
           ),
           NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
         ],
-      ),
-    );
-  }
-}
-
-class Dashboard extends StatelessWidget {
-  const Dashboard(this.characters, {super.key});
-  final CharacterRoster characters;
-
-  @override
-  Widget build(BuildContext context) {
-    final pilot = characters.active;
-    if (!characters.ready && characters.busy) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        ListTile(
-          leading: const CircleAvatar(
-            radius: 28,
-            child: Icon(Icons.person, size: 32),
-          ),
-          title: Text(pilot?.name ?? 'Demo Capsuleer'),
-          subtitle: Text(
-            pilot == null ? 'Sample character' : 'Active character',
-          ),
-          trailing: pilot == null
-              ? null
-              : IconButton(
-                  tooltip: 'Refresh skills',
-                  onPressed: characters.busy ? null : characters.reload,
-                  icon: const Icon(Icons.refresh),
-                ),
-        ),
-        const SizedBox(height: 16),
-        if (pilot != null) ...[
-          if (characters.busy) const LinearProgressIndicator(),
-          InfoCard(
-            title: 'Total Skill Points',
-            value: characters.points == null
-                ? 'Unavailable'
-                : formatSkillPoints(characters.points!),
-            icon: Icons.school,
-          ),
-          if (characters.error != null) Text(characters.error!),
-          TrainingCard(characters),
-        ] else ...[
-          const InfoCard(
-            title: 'Wallet Balance',
-            value: '4.82 Billion ISK',
-            icon: Icons.account_balance_wallet,
-          ),
-          const InfoCard(
-            title: 'Total Skill Points',
-            value: '85,240,182 SP',
-            icon: Icons.school,
-          ),
-          TrainingCard(characters),
-          const InfoCard(
-            title: 'Industry Jobs',
-            value: '4 Active Jobs',
-            icon: Icons.factory,
-          ),
-          const InfoCard(
-            title: 'Market Orders',
-            value: '12 Active Orders',
-            icon: Icons.show_chart,
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class InfoCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final IconData icon;
-
-  const InfoCard({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(16),
-        leading: Icon(icon, color: Colors.cyan),
-        title: Text(title),
-        subtitle: Text(
-          value,
-          style: const TextStyle(fontSize: 20, color: Colors.cyanAccent),
-        ),
       ),
     );
   }
