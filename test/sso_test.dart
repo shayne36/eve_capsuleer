@@ -276,9 +276,8 @@ void main() {
       await expectLater(esi.homeDetails(basic), throwsStateError);
       expect(await esi.homeDetails(session), (
         balance: 123456.78,
-        location: 'Jita',
-        ship: 'Rifter',
-        docked: false,
+        location: (system: 'Jita', dock: null, docked: false),
+        ship: (type: 123, hull: 'Rifter', name: null),
       ));
     },
   );

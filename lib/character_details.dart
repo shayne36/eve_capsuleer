@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters.dart';
@@ -12,10 +13,149 @@ import 'training.dart';
 const _accent = Color(0xff83e7f3);
 const _secondary = TextStyle(color: Color(0xffd1d9e7), fontSize: 13);
 
-class CharacterDetails extends StatelessWidget {
+enum _Backdrop {
+  illustration('Ship illustration', Icons.image_outlined),
+  hull('Current ship', Icons.rocket_launch_outlined),
+  plain('Plain background', Icons.color_lens_outlined);
+
+  const _Backdrop(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+class CharacterDetails extends StatefulWidget {
   const CharacterDetails(this.roster, this.pilot, {super.key});
   final CharacterRoster roster;
   final Pilot pilot;
+
+  @override
+  State<CharacterDetails> createState() => _CharacterDetailsState();
+}
+
+class _CharacterDetailsState extends State<CharacterDetails> {
+  static const _storage = FlutterSecureStorage();
+  CharacterRoster get roster => widget.roster;
+  Pilot get pilot => widget.pilot;
+  String get _key => 'eve.backdrop.v1.${pilot.id}';
+  _Backdrop _backdrop = _Backdrop.illustration;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  @override
+  void didUpdateWidget(CharacterDetails oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pilot.id != pilot.id) _restore();
+  }
+
+  Future<void> _restore() async {
+    final key = _key;
+    _saving = true;
+    _backdrop = _Backdrop.illustration;
+    try {
+      final saved = await _storage.read(key: key);
+      if (!mounted || key != _key) return;
+      _backdrop =
+          _Backdrop.values.where((item) => item.name == saved).firstOrNull ??
+          _Backdrop.illustration;
+    } catch (_) {
+      // The built-in illustration also works if storage is unavailable.
+    } finally {
+      if (mounted && key == _key) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _chooseBackground() async {
+    final key = _key;
+    final choice = await showModalBottomSheet<_Backdrop>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(
+                  'Character background',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                subtitle: Text(pilot.name),
+              ),
+              for (final option in _Backdrop.values)
+                ListTile(
+                  selected: option == _backdrop,
+                  selectedColor: _accent,
+                  leading: Icon(option.icon),
+                  title: Text(option.label),
+                  subtitle: option == _Backdrop.hull
+                      ? Text(
+                          roster.hasHome(pilot)
+                              ? 'Shows the current hull. Uses the illustration if unavailable.'
+                              : 'Enable location and ship access to see your hull.',
+                        )
+                      : null,
+                  trailing: option == _backdrop
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => Navigator.pop(context, option),
+                ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || key != _key || choice == null || choice == _backdrop) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await _storage.write(key: key, value: choice.name);
+      if (mounted && key == _key) _backdrop = choice;
+    } catch (_) {
+      if (mounted && key == _key) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the background. Please retry.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted && key == _key) setState(() => _saving = false);
+    }
+  }
+
+  Widget _background(Future<HomeDetails>? details) {
+    if (_backdrop == _Backdrop.plain) return const SizedBox.shrink();
+    final illustration = Image.asset(
+      'assets/character-ship.png',
+      fit: BoxFit.cover,
+      alignment: Alignment.bottomCenter,
+      excludeFromSemantics: true,
+    );
+    if (_backdrop == _Backdrop.illustration) return illustration;
+    return FutureBuilder<HomeDetails>(
+      key: ValueKey(pilot.id),
+      future: details,
+      builder: (context, snapshot) {
+        final type = snapshot.data?.ship?.type;
+        if (type == null || details == null) return illustration;
+        return Image.network(
+          'https://images.evetech.net/types/$type/render?size=1024',
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => illustration,
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -57,6 +197,11 @@ class CharacterDetails extends StatelessWidget {
             ),
             actions: [
               IconButton(
+                tooltip: 'Character background',
+                onPressed: _saving ? null : _chooseBackground,
+                icon: const Icon(Icons.wallpaper_outlined),
+              ),
+              IconButton(
                 tooltip: 'Refresh character',
                 onPressed: roster.busy ? null : roster.refreshHome,
                 icon: const Icon(Icons.sync),
@@ -73,14 +218,10 @@ class CharacterDetails extends StatelessWidget {
           body: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(
-                'assets/character-ship.png',
-                fit: BoxFit.cover,
-                alignment: Alignment.bottomCenter,
-                excludeFromSemantics: true,
-              ),
+              _background(summary?.details),
               SafeArea(
                 child: FutureBuilder<HomeDetails>(
+                  key: ValueKey(pilot.id),
                   future: summary?.details,
                   builder: (context, details) => RefreshIndicator(
                     onRefresh: () async {
@@ -126,23 +267,8 @@ class CharacterDetails extends StatelessWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      if (details.data?.location
-                                          case final location?)
-                                        Text(
-                                          location,
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      if (details.data?.ship case final ship?)
-                                        Text(ship),
-                                      if (details.data?.docked
-                                          case final docked?)
-                                        Text(
-                                          docked ? 'Docked' : 'In space',
-                                          style: _secondary,
-                                        ),
+                                      if (summary != null)
+                                        _FlightDetails(roster, pilot, details),
                                       if (corp?.alliance case final name?)
                                         Text(
                                           name,
@@ -228,20 +354,6 @@ class CharacterDetails extends StatelessWidget {
                                       '${formatSkillPoints(sheet.unallocated)} unallocated',
                                     ),
                                   ],
-                                  if (!roster.hasHome(pilot))
-                                    TextButton.icon(
-                                      icon: const Icon(
-                                        Icons.add_location_alt_outlined,
-                                      ),
-                                      label: Text(
-                                        roster.hasWallet(pilot)
-                                            ? 'Location & ship'
-                                            : 'Wallet, location & ship',
-                                      ),
-                                      onPressed: roster.busy
-                                          ? null
-                                          : () => roster.connectHome(pilot),
-                                    ),
                                 ],
                               );
                             },
@@ -288,6 +400,64 @@ class CharacterDetails extends StatelessWidget {
       },
     ),
   );
+}
+
+class _FlightDetails extends StatelessWidget {
+  const _FlightDetails(this.roster, this.pilot, this.details);
+  final CharacterRoster roster;
+  final Pilot pilot;
+  final AsyncSnapshot<HomeDetails> details;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!roster.hasHome(pilot)) {
+      if (roster.busy) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            roster.hasWallet(pilot)
+                ? 'Location and ship access needed'
+                : 'Wallet, location and ship access needed',
+            style: _secondary,
+          ),
+          FilledButton.tonalIcon(
+            onPressed: () => roster.connectHome(pilot),
+            icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+            label: const Text('Authorize with EVE'),
+          ),
+        ],
+      );
+    }
+    final location = details.data?.location;
+    final ship = details.data?.ship;
+    final loading = details.connectionState == ConnectionState.waiting;
+    if (loading && !details.hasData) {
+      return const Text('Loading location and ship…', style: _secondary);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (location != null) ...[
+          Text(
+            location.system,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+          if (location.dock case final dock?) Text(dock, style: _secondary),
+        ] else
+          const Text('Location unavailable', style: _secondary),
+        Text(ship?.label ?? 'Ship unavailable'),
+        if (location != null)
+          Text(location.docked ? 'Docked' : 'In space', style: _secondary),
+        if (!loading && (location == null || ship == null))
+          TextButton.icon(
+            onPressed: roster.busy ? null : roster.reload,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Retry location and ship'),
+          ),
+      ],
+    );
+  }
 }
 
 class _Strip extends StatelessWidget {

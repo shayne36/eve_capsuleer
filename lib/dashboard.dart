@@ -342,8 +342,8 @@ class _PilotRow extends StatelessWidget {
                       builder: (context, snap) {
                         final details = snap.data;
                         final place = [
-                          details?.location,
-                          details?.ship,
+                          details?.location?.dock ?? details?.location?.system,
+                          details?.ship?.label,
                         ].whereType<String>().join(' · ');
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

@@ -7,12 +7,12 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 | Evanova interaction | Current EVE Capsuleer behavior | Suggested change |
 | --- | --- | --- |
 | Tap a pilot to open a compact page with a portrait, corporation and refresh time | Available from both Home tabs | Keep the active pilot and refresh behavior |
-| Read the current system, custom ship name and hull type | Optional location and ship access shows a station or system, hull and docking state | Keep system and station separate and show the custom ship name alongside the hull |
+| Read the current system, custom ship name and hull type | Character details shows the system, accessible dock name, custom ship name, hull and docking state | Keep the system visible when the dock name is unavailable |
 | Tap the financial and skill summary to reach Attributes, Clones and History | A separate row opens Attributes, Clones and Implants. The summary still expands skill statistics | Review History separately |
 | Read jump fatigue, activation time, last jump, five attributes, remap information and implants | The pilot sheet shows fatigue, last jump, attributes, remaps and implants | The fatigue endpoint does not supply a separate jump activation timer |
 | Tap training to reach Training and Skills | Expandable queue and a Skills shortcut, with plans, alerts and a widget | Keep the inline queue and add direct navigation to Skills |
 | Scroll horizontally across character shortcuts | Scrollable shortcuts and a drawer open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts and Industry. The drawer also links to Characters and Corporations | Add new destinations as they become available |
-| Open character settings and background controls | Shared ship backdrop | Offer optional per-pilot backgrounds |
+| Open character settings and background controls | Per-pilot choice of ship illustration, current hull or plain background | Keep the built-in illustration available offline |
 
 ## Character shortcuts
 
@@ -45,3 +45,4 @@ Evanova settings include language, EVE time, update frequency, metered network h
 6. Added asset categories and wallet history. Verified category browsing with a large live inventory and the empty wallet history view with a live pilot. Automated tests cover multi-page journals, daily totals and chart selection.
 7. Added a saved time preference for app timestamps, wallet history, widget sync times and queue warnings. Mining keeps EVE’s UTC dates. Review remaining tools individually before estimating them.
 8. Added Android background queue sync for all saved pilots. Settings shows the last result and lets users choose the interval and restrict automatic updates to Wi-Fi.
+9. Added separate solar system and dock names, custom ship names with hull types, and a saved background choice per pilot. Verified the live hull render, illustration and plain background on the emulator. Tests cover failed lookups, restricted structures and switching pilots.

@@ -14,9 +14,13 @@ Previously saved characters keep their existing access. Use the prompts on indiv
 
 On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts or Industry. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
-The background is illustrative. The pilot's actual ship and docking status appear when location and ship access is granted.
+New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** or **Location & ship** on Home and approve access for that same pilot. Home shows the dock name when available, otherwise the solar system. Home and Character details show the ship’s custom name and hull type.
 
-New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** if prompted and approve access for that same pilot. Home shows a station name when available, otherwise the solar system.
+Character details lists the system separately from the station or structure and shows whether the pilot is docked or in space. Private structure names are requested only with that pilot's existing structure access. An unavailable dock name leaves the system and docking status visible.
+
+If an older pilot needs access, tap **Authorize with EVE** beside the portrait and select that same pilot. If EVE temporarily fails to return location or ship data, use **Retry location and ship**. The details that loaded successfully stay visible.
+
+Tap the **Character background** icon beside Refresh on Character details. Choose **Ship illustration** (the default), **Current ship** or **Plain background**. Each pilot's choice is saved separately on this device. Current ship uses the hull type from the last character refresh and loads its standard render from [CCP’s image service](https://developers.eveonline.com/blog/from-image-server-to-a-whole-new-image-service). It falls back to the illustration when ship access or the image is unavailable. Refresh the character after switching ships.
 
 ## Time display
 
