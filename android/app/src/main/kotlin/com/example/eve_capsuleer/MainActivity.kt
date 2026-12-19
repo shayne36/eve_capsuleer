@@ -11,10 +11,17 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private lateinit var syncChannel: MethodChannel
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        QueueSyncJob.detach(syncChannel)
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
     private var pending: Pair<MethodCall, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        syncChannel = QueueSyncJob.attach(applicationContext, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eve_capsuleer/time")
             .setMethodCallHandler { call, result ->
                 val queue = QueueState(this)

@@ -23,7 +23,12 @@ import java.util.Locale
 import java.util.TimeZone
 
 class QueueAlarm : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = QueueState(context).refresh()
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            QueueSyncJob.schedule(context)
+        }
+        QueueState(context).refresh()
+    }
 }
 
 class QueueWidget : AppWidgetProvider() {
@@ -90,17 +95,30 @@ class QueueState(private val context: Context) {
             manager.cancel(id, 2)
             manager.cancel(id, 3)
         }
+        if (ids != current.toSet()) edit.remove("lastAttempt").remove("updated").remove("total")
         edit.putStringSet("pilots", current.toSet()).putString("active",active).apply()
+        QueueSyncJob.schedule(context)
         refresh()
     }
 
     fun sync(id: String, name: String, queue: String) {
-        if (id !in ids) return
+        syncAll(listOf(mapOf("id" to id, "name" to name, "queue" to queue)))
+    }
+
+    fun syncAll(rows: List<Map<String, String>>): Int {
+        val valid = rows.filter { it["id"] in ids }
+        if (valid.isEmpty()) return 0
         refresh()
         val now = System.currentTimeMillis()
-        prefs.edit().putString("$id.name",name).putString("$id.queue",queue)
-            .putLong("$id.synced",now).putLong("$id.since",now).apply()
+        val edit = prefs.edit()
+        for (row in valid) {
+            val id = row["id"]
+            edit.putString("$id.name",row["name"]).putString("$id.queue",row["queue"])
+                .putLong("$id.synced",now).putLong("$id.since",now)
+        }
+        edit.apply()
         refresh()
+        return valid.size
     }
 
     fun configure(id: String, minutes: Int, each: Boolean) {

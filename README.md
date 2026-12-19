@@ -136,7 +136,15 @@ Use **Add widget** or the launcher's Widgets menu. Long-press the placed widget 
 
 The widget follows the active pilot. The countdown shows days followed by hours, minutes and seconds. For example, `2d 1:03:45` means two days, one hour, three minutes and 45 seconds. Android ticks the clock locally. The progress bar refreshes when the widget updates. Tapping the widget opens EVE Capsuleer.
 
-The app saves the pilot name, skill titles and schedule in Android app storage for these features. Only the app handles EVE credentials. Each pilot's schedule updates when their queue loads successfully. Switching pilots keeps the other pilot's scheduled alerts. Removing a sign-in clears its alerts and schedule. Refresh after changes in EVE, since the widget and reminders do not poll ESI in the background. Android may delay alarms, especially in battery-saving modes.
+The app saves the pilot name, skill titles and schedule in Android app storage for these features. Only the app handles EVE credentials. Switching pilots keeps the other pilot's scheduled alerts. Removing a sign-in clears its alerts and schedule.
+
+### Background sync
+
+Android automatically checks training queues for all saved pilots about once an hour, even when the app is closed. In **More → Settings → Background sync**, choose 15 minutes, 30 minutes, 1 hour or 6 hours. Turn on **Wi-Fi only** to restrict automatic checks. You can still refresh manually on mobile data. Settings shows the time of the last run and the number of pilots updated.
+
+A successful check updates that pilot’s alert schedule and the active pilot’s widget. If a check fails, the last known schedule stays in place. An empty queue returned by EVE clears that schedule. The background worker uses existing sign-ins and skips large downloads such as assets. Removing the last pilot cancels the job.
+
+Android may delay checks and alerts to save battery. After force-stopping the app, open it again to resume updates. Pull down on Home for an immediate refresh after editing a queue in EVE.
 
 ## CCP registration reference
 

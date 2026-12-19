@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import 'characters.dart';
+import 'background_sync.dart';
 import 'character_navigation.dart';
 import 'eve_sso.dart';
 import 'manage_characters.dart';
@@ -14,6 +15,19 @@ import 'time_settings.dart';
 
 void main() {
   runApp(const EveCapsuleer());
+}
+
+@pragma('vm:entry-point')
+Future<void> backgroundSync() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final client = http.Client();
+  final roster = CharacterRoster(EveSso(client), Esi(client));
+  try {
+    await runWorker(roster);
+  } finally {
+    roster.dispose();
+    client.close();
+  }
 }
 
 class EveCapsuleer extends StatelessWidget {
@@ -51,6 +65,7 @@ class _MainScreenState extends State<MainScreen> {
   int selectedIndex = 0;
   final client = http.Client();
   late final CharacterRoster characters;
+  final published = <int, Future<List<Training>?>>{};
 
   @override
   void initState() {
@@ -58,13 +73,14 @@ class _MainScreenState extends State<MainScreen> {
     characters =
         widget.characters ?? CharacterRoster(EveSso(client), Esi(client));
     characters.addListener(_syncQueue);
-    characters.load();
+    attachSync(characters, published);
   }
 
-  void _syncQueue() => syncQueueTools(characters);
+  void _syncQueue() => syncQueueTools(characters, published: published);
 
   @override
   void dispose() {
+    detachSync();
     characters.removeListener(_syncQueue);
     if (widget.characters == null) characters.dispose();
     client.close();

@@ -136,39 +136,76 @@ void main() {
     expect(find.text('Test notification sent.'), findsOneWidget);
   });
 
-  testWidgets('only publish the current pilot and no credentials', (
+  testWidgets('retry a failed Android handoff only until it succeeds', (
     tester,
   ) async {
     const channel = MethodChannel('eve_capsuleer/queue');
     final messenger = tester.binding.defaultBinaryMessenger;
-    final calls = <MethodCall>[];
+    var attempts = 0;
     messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
+      if (call.method == 'sync' && ++attempts == 1) {
+        throw PlatformException(code: 'unavailable');
+      }
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final sso = FakeSso();
-    final roster = CharacterRoster(sso, FakeEsi());
+    final roster = CharacterRoster(FakeSso.saved(), FakeEsi());
     addTearDown(roster.dispose);
     await roster.load();
-    await roster.add();
-    final previous = Completer<List<Training>?>();
-    roster.training = previous.future;
-    final stale = syncQueueTools(roster);
-    await tester.pump();
-    sso.next = 2;
-    await roster.add();
-    previous.complete([]);
-    await stale;
-    await syncQueueTools(roster);
-    final args = calls.where((c) => c.method == 'sync').single.arguments as Map;
-    expect(args['id'], '2');
-    expect(args.keys, unorderedEquals(['id', 'name', 'queue']));
-    expect(jsonDecode(args['queue'] as String)[0]['end'], isNull);
-    await roster.remove(2);
-    await syncQueueTools(roster);
-    expect(calls.where((c) => c.method == 'roster').last.arguments['ids'], [
-      '1',
-    ]);
+    final published = <int, Future<List<Training>?>>{};
+    await syncQueueTools(roster, published: published);
+    expect(published, isEmpty);
+    await syncQueueTools(roster, published: published);
+    await syncQueueTools(roster, published: published);
+    expect(attempts, 2);
+    expect(published[1], same(roster.training));
   });
+
+  testWidgets(
+    'publish all current queues without stale responses or credentials',
+    (tester) async {
+      const channel = MethodChannel('eve_capsuleer/queue');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final sso = FakeSso();
+      final roster = CharacterRoster(sso, FakeEsi());
+      addTearDown(roster.dispose);
+      await roster.load();
+      await roster.add();
+      final previous = Completer<List<Training>?>();
+      roster.training = previous.future;
+      final stale = syncQueueTools(roster);
+      await tester.pump();
+      sso.next = 2;
+      await roster.add();
+      previous.complete([]);
+      await stale;
+      expect(calls.where((c) => c.method == 'sync'), isEmpty);
+      await syncQueueTools(roster);
+      expect(
+        calls.where((c) => c.method == 'roster').last.arguments['active'],
+        '2',
+      );
+      final updates = calls.where((c) => c.method == 'sync');
+      expect(
+        updates.map((c) => c.arguments['id']),
+        unorderedEquals(['1', '2']),
+      );
+      for (final update in updates) {
+        final args = update.arguments as Map;
+        expect(args.keys, unorderedEquals(['id', 'name', 'queue']));
+        expect(jsonDecode(args['queue'] as String)[0]['end'], isNull);
+      }
+      await roster.remove(2);
+      await syncQueueTools(roster);
+      expect(calls.where((c) => c.method == 'roster').last.arguments['ids'], [
+        '1',
+      ]);
+    },
+  );
 }

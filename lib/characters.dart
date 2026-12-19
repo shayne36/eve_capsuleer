@@ -79,20 +79,22 @@ class CharacterRoster extends ChangeNotifier {
     }
   }
 
-  Future<void> load() => _run(() async {
-    final data = configured ? await _vault.read(key: _key) : null;
-    if (data != null) {
-      _entries = [
-        for (final row in jsonDecode(data) as List)
-          (
-            pilot: (id: row['id'] as int, name: row['name'] as String),
-            token: row['refresh'] as String,
-          ),
-      ];
-    }
-    ready = true;
-    if (active != null) await _fetchAll();
-  });
+  Future<void> load({bool queuesOnly = false, Future<void>? beforeRead}) =>
+      _run(() async {
+        if (beforeRead != null) await beforeRead;
+        final data = configured ? await _vault.read(key: _key) : null;
+        if (data != null) {
+          _entries = [
+            for (final row in jsonDecode(data) as List)
+              (
+                pilot: (id: row['id'] as int, name: row['name'] as String),
+                token: row['refresh'] as String,
+              ),
+          ];
+        }
+        ready = true;
+        if (!queuesOnly && active != null) await _fetchAll();
+      });
 
   Future<void> _save(List<({Pilot pilot, String token})> entries) async {
     if (entries.isEmpty) {
@@ -523,6 +525,77 @@ class CharacterRoster extends ChangeNotifier {
   Future<void> reload() => _run(_fetch);
   Future<void> refreshHome() => _run(_fetchAll);
 
+  // Serialize token rotations with sign-in, selection and removal. The worker
+  // publishes this batch itself, so skip the normal queue listener during it.
+  bool syncingQueues = false;
+  bool _cancelSync = false;
+  void cancelQueueSync() => _cancelSync = true;
+
+  Future<Map<Pilot, List<Training>>?> refreshQueues({
+    bool headless = false,
+  }) async {
+    if (!ready || busy || _disposed) return null;
+    final results = <Pilot, List<Training>>{};
+    syncingQueues = true;
+    _cancelSync = false;
+    final previousError = error;
+    try {
+      await _run(() async {
+        error = previousError;
+        for (final entry in _entries.toList()) {
+          if (_disposed || _cancelSync) break;
+          final id = entry.pilot.id;
+          try {
+            final session = await _savedSession(entry);
+            if (!session.queueAccess || _cancelSync || _disposed) continue;
+            final (rows, fresh) = await (
+              _loadQueue(session),
+              headless
+                  ? Future<SkillSheet?>.value()
+                  : _optional(() => esi.skills(session)),
+            ).wait;
+            if (_cancelSync || _disposed) break;
+            if (rows == null) continue;
+            results[(id: id, name: session.name)] = rows;
+            if (headless) continue;
+            // Only timestamp a skill sheet when we actually replace it.
+            if (fresh != null) lastUpdated[id] = DateTime.now();
+            final queue = Future<List<Training>?>.value(rows);
+            final old = summaries[id];
+            summaries[id] = (
+              queue: queue,
+              sheet: fresh == null && old != null
+                  ? old.sheet
+                  : Future.value(fresh),
+              details: old?.details,
+            );
+            if (id == active?.id) {
+              training = queue;
+              sheet = fresh ?? sheet;
+            }
+          } catch (_) {
+            // Preserve the last schedule and continue with the next pilot.
+          }
+        }
+      });
+      return _cancelSync ? null : results;
+    } finally {
+      syncingQueues = false;
+    }
+  }
+
+  Future<Session> _savedSession(({Pilot pilot, String token}) entry) async {
+    final id = entry.pilot.id;
+    final cached = _sessions[id];
+    if (cached != null &&
+        cached.expiry.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
+      return cached;
+    }
+    final session = await sso.refresh(id, entry.token);
+    await _renewSaved(session);
+    return session;
+  }
+
   Future<void> _fetchAll() async {
     if (active == null) return;
     for (final pilot in pilots) {
@@ -538,15 +611,7 @@ class CharacterRoster extends ChangeNotifier {
       if (_disposed) return;
       final id = entry.pilot.id;
       try {
-        var session = _sessions[id];
-        if (session == null ||
-            !session.expiry.isAfter(
-              DateTime.now().add(const Duration(minutes: 1)),
-            )) {
-          session = await sso.refresh(id, entry.token);
-          await _renewSaved(session);
-        }
-        _summarize(session);
+        _summarize(await _savedSession(entry));
       } on SignInFailure {
         summaries.remove(id);
         _sessions.remove(id);
@@ -586,14 +651,7 @@ class CharacterRoster extends ChangeNotifier {
     training = null;
     final entry = _entries.first;
     summaries.remove(entry.pilot.id);
-    final cached = _sessions[entry.pilot.id];
-    if (cached == null ||
-        !cached.expiry.isAfter(
-          DateTime.now().add(const Duration(minutes: 1)),
-        )) {
-      await _remember(await sso.refresh(entry.pilot.id, entry.token));
-    }
-    final session = _sessions[entry.pilot.id]!;
+    final session = await _savedSession(entry);
     final summary = _summarize(session);
     training = summary.queue;
     sheet = await summary.sheet;

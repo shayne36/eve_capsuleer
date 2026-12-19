@@ -33,7 +33,7 @@ Reviewed on the Android emulator on 18 December 2026. This comparison covers vis
 
 Evanova's drawer lists Characters, Corporations, Fittings, Database, Skills, Routes, Server, About and Settings. Capsuleer uses a bottom navigation bar with Home, Skills, Wallet, Assets and More. Home already groups pilots by corporation and provides optional role-based reports. Corporation report parity was not verified.
 
-Evanova settings include language, EVE time, update frequency, metered network handling, notifications, automatic notification dismissal, drawer behavior and backgrounds. Capsuleer supports queue alerts, widget configuration and a device-wide choice of local or EVE time under More → Settings.
+Evanova settings include language, EVE time, update frequency, metered network handling, notifications, automatic notification dismissal, drawer behavior and backgrounds. Capsuleer supports queue alerts and widget configuration. More → Settings offers local or EVE time, automatic training queue updates and a Wi-Fi-only option.
 
 ## Suggested implementation order
 
@@ -44,3 +44,4 @@ Evanova settings include language, EVE time, update frequency, metered network h
 5. Added Industry. On the emulator, an authorized pilot with no jobs or mining records opened both tabs, switched between views and refreshed. Automated tests cover populated results, job progress, history, multiple mining pages, missing names, denied access and pilot switching.
 6. Added asset categories and wallet history. Verified category browsing with a large live inventory and the empty wallet history view with a live pilot. Automated tests cover multi-page journals, daily totals and chart selection.
 7. Added a saved time preference for app timestamps, wallet history, widget sync times and queue warnings. Mining keeps EVE’s UTC dates. Review remaining tools individually before estimating them.
+8. Added Android background queue sync for all saved pilots. Settings shows the last result and lets users choose the interval and restrict automatic updates to Wi-Fi.

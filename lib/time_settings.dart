@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'local_date.dart';
+import 'background_sync.dart';
 
 class TimePreferences extends StatefulWidget {
   const TimePreferences({required this.child, super.key});
@@ -185,6 +186,7 @@ class _TimeSettingsState extends State<TimeSettings> {
             'Mining dates stay in UTC. Countdowns and alert delivery times stay the same.',
             style: TextStyle(color: Color(0xffb4c5d9)),
           ),
+          const SyncSettings(),
         ],
       ),
     );

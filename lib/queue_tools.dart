@@ -19,27 +19,51 @@ String queueSnapshot(List<Training> queue) => jsonEncode([
     },
 ]);
 
-// Publish only the active pilot's latest request. A previous pilot's response
-// may finish after the user switches characters or removes a sign-in.
-Future<void> syncQueueTools(CharacterRoster roster) async {
-  if (!roster.ready || roster.busy) return;
-  final pilot = roster.active;
-  final request = roster.training;
+Map<String, String> queueUpdate(Pilot pilot, List<Training> rows) => {
+  'id': pilot.id.toString(),
+  'name': pilot.name,
+  'queue': queueSnapshot(rows),
+};
+
+Future<void> syncQueueTools(
+  CharacterRoster roster, {
+  Map<int, Future<List<Training>?>>? published,
+}) async {
+  if (!roster.ready || roster.busy || roster.syncingQueues) return;
+  final active = roster.active;
+  final pilots = roster.pilots.toList();
+  Future<List<Training>?>? request(Pilot pilot) => pilot == roster.active
+      ? roster.training
+      : roster.summaries[pilot.id]?.queue;
+  final pending = {for (final pilot in pilots) pilot: request(pilot)};
+  published?.removeWhere((id, _) => !pilots.any((p) => p.id == id));
   try {
     await _channel.invokeMethod<void>('roster', {
-      'ids': roster.pilots.map((p) => p.id.toString()).toList(),
-      'active': pilot?.id.toString(),
+      'ids': pilots.map((p) => p.id.toString()).toList(),
+      'active': active?.id.toString(),
     });
-    if (pilot == null || request == null) return;
-    final queue = await request;
-    if (queue == null || roster.active != pilot || roster.training != request) {
-      return;
-    }
-    await _channel.invokeMethod<void>('sync', {
-      'id': pilot.id.toString(),
-      'name': pilot.name,
-      'queue': queueSnapshot(queue),
-    });
+    await Future.wait(
+      pilots.map((pilot) async {
+        final future = pending[pilot];
+        if (future == null || published?[pilot.id] == future) return;
+        final rows = await future;
+        // Ignore requests superseded by a refresh, removal or pilot switch.
+        if (rows == null ||
+            request(pilot) != future ||
+            (pilot == active && roster.active != active) ||
+            published?[pilot.id] == future) {
+          return;
+        }
+        published?[pilot.id] = future;
+        try {
+          await _channel.invokeMethod<void>('sync', queueUpdate(pilot, rows));
+        } catch (_) {
+          // Allow retry without clearing a newer request for this pilot.
+          if (published?[pilot.id] == future) published?.remove(pilot.id);
+          rethrow;
+        }
+      }),
+    );
   } on MissingPluginException {
     // Flutter widget tests have no Android host.
   } on PlatformException {
@@ -130,7 +154,7 @@ class _QueueToolsState extends State<QueueTools> {
         const SizedBox(height: 12),
       ],
       const Text(
-        'Alerts and the widget use the last synced schedule. Refresh this pilot after editing the queue in EVE. Android may delay delivery.',
+        'Alerts and the widget use the last synced schedule. Adjust background sync in More → Settings or refresh after editing in EVE. Android may delay delivery.',
       ),
       const Divider(height: 32),
       Text('Home-screen widget', style: Theme.of(context).textTheme.titleLarge),
