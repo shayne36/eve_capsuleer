@@ -203,6 +203,36 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
+const fenrisNotice =
+    '© 2014 Fenris Creations hf. All rights reserved. “EVE”, “EVE Online”, “CCP”, and all '
+    'related logos and images are trademarks or registered trademarks of Fenris Creations hf.';
+
+class _CopyrightNotices extends StatelessWidget {
+  const _CopyrightNotices();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Text('EVE Capsuleer', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      const Text(
+        'EVE Capsuleer is an independent third-party companion app. '
+        'Fenris Creations does not endorse or sponsor it.',
+      ),
+      const SizedBox(height: 24),
+      Text('EVE Online', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      const Text(
+        'Fenris Creations hf. owns the EVE Online game data, artwork, and related materials '
+        'used in this app, including derivative works of those materials.',
+      ),
+      const SizedBox(height: 16),
+      const SelectableText(fenrisNotice),
+    ],
+  );
+}
+
 class MoreScreen extends StatelessWidget {
   const MoreScreen(this.characters, {super.key});
   final CharacterRoster characters;
@@ -226,6 +256,7 @@ class MoreScreen extends StatelessWidget {
       PilotTool.sheet.title: PilotTool.sheet.icon,
       'Server status': Icons.dns_outlined,
       'Settings': Icons.settings,
+      'Copyright and trademarks': Icons.copyright,
     };
 
     return ListView(
@@ -289,6 +320,7 @@ class MoreScreen extends StatelessWidget {
                     'Manage Characters' => ManageCharacters(characters),
                     'Queue alerts & widget' => QueueTools(characters),
                     'Settings' => TimeSettings(roster: characters),
+                    'Copyright and trademarks' => const _CopyrightNotices(),
                     _ => throw StateError('Unknown menu item'),
                   },
                 ),

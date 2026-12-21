@@ -68,7 +68,7 @@ Future<String> _openBrowser(Uri url) => FlutterWebAuth2.authenticate(
 class EveSso {
   EveSso(
     this.httpClient, {
-    // Public CCP application identifier. PKCE needs no client secret.
+    // Public EVE application identifier. PKCE needs no client secret.
     this.clientId = const String.fromEnvironment(
       'EVE_CLIENT_ID',
       defaultValue: 'cde2b919a44941259bb097459c7208f6',
@@ -135,7 +135,7 @@ class EveSso {
         params['code']!.single.isEmpty) {
       if (params['error']?.contains('invalid_scope') == true) {
         throw const SignInFailure(
-          'Check that the requested permissions are enabled in CCP My Applications.',
+          'Check that the requested permissions are enabled in My Applications.',
         );
       }
       throw const SignInFailure(
@@ -151,37 +151,37 @@ class EveSso {
     // Older refresh tokens can still restore a pilot while awaiting consent.
     if (!session.queueAccess) {
       throw const SignInFailure(
-        'Training queue access was not granted. Check esi-skills.read_skillqueue.v1 in CCP and sign in again.',
+        'Training queue access was not granted. Check esi-skills.read_skillqueue.v1 in My Applications and sign in again.',
       );
     }
     if (homeDetails && !session.homeAccess) {
       throw const SignInFailure(
-        'EVE did not grant wallet, location and ship access. Check the CCP application permissions.',
+        'EVE did not grant wallet, location and ship access. Check the EVE application permissions.',
       );
     }
     if (wallet && !session.walletAccess) {
       throw const SignInFailure(
-        'EVE did not grant wallet access. Check the CCP application permissions.',
+        'EVE did not grant wallet access. Check the EVE application permissions.',
       );
     }
     if (assets && !session.assetsAccess) {
       throw const SignInFailure(
-        'EVE did not grant inventory access. Check esi-assets.read_assets.v1 in CCP My Applications.',
+        'EVE did not grant inventory access. Check esi-assets.read_assets.v1 in My Applications.',
       );
     }
     if (structures && !session.structuresAccess) {
       throw const SignInFailure(
-        'Check esi-universe.read_structures.v1 in CCP My Applications.',
+        'Check esi-universe.read_structures.v1 in My Applications.',
       );
     }
     if (!session.pilotAccess.containsAll(pilotAccess)) {
       throw const SignInFailure(
-        'EVE did not grant all selected pilot permissions. Check CCP My Applications.',
+        'EVE did not grant all selected pilot permissions. Check My Applications.',
       );
     }
     if (!session.reports.containsAll(reports)) {
       throw const SignInFailure(
-        'EVE did not grant the requested corporation permissions. Check the CCP registration.',
+        'EVE did not grant the requested corporation permissions. Check the EVE registration.',
       );
     }
     return session;
@@ -281,7 +281,7 @@ class EveSso {
     if (claims.audience?.contains(clientId) != true ||
         claims.audience?.contains('EVE Online') != true) {
       throw const SignInFailure(
-        'The EVE token does not match this app. Check the CCP Client ID.',
+        'The EVE token does not match this app. Check the EVE Client ID.',
       );
     }
     if (claims.validate(clientId: clientId).isNotEmpty) {
@@ -292,7 +292,7 @@ class EveSso {
     final granted = scopes is String ? scopes.split(' ') : scopes;
     if (granted is! List || !granted.contains(skillsScope)) {
       throw const SignInFailure(
-        'Skills access is missing. Check esi-skills.read_skills.v1 in CCP and sign in again.',
+        'Skills access is missing. Check esi-skills.read_skills.v1 in My Applications and sign in again.',
       );
     }
     if (subject == null || name is! String || name.trim().isEmpty) {

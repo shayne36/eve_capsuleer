@@ -122,7 +122,7 @@ Future<void> main(List<String> args) async {
     );
     stdout.writeln((unused.toList()..sort()).join('\n'));
     stdout.writeln(
-      '\nThis checks public API requirements only. It cannot read or change CCP My Applications.',
+      '\nThis checks public API requirements only. It cannot read or change My Applications.',
     );
   }
 }

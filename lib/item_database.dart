@@ -405,7 +405,7 @@ class _DetailsState extends State<_Details> {
                   ],
                   const SizedBox(height: 18),
                   Text(
-                    'CCP static data · ${widget.catalog.build}',
+                    'Fenris Creations static data · ${widget.catalog.build}',
                     style: _muted,
                   ),
                 ],

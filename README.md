@@ -1,6 +1,16 @@
 # EVE Capsuleer
 
-This standalone Flutter app opens in demo mode until you add a character. The Android sign-in flow uses the system browser, OAuth 2.0 with PKCE, and CCP's ESI skills endpoint. No dedicated server is needed.
+This standalone Flutter app opens in demo mode until you add a character. The Android sign-in flow uses the system browser, OAuth 2.0 with PKCE, and Fenris Creations’ ESI skills endpoint. No dedicated server is needed.
+
+## Fenris Creations copyright and trademarks
+
+EVE Capsuleer is an independent third-party companion app. Fenris Creations does not endorse or sponsor it.
+
+Fenris Creations hf. owns the EVE Online game data, artwork, and related materials used in this app, including derivative works of those materials.
+
+© 2014 Fenris Creations hf. All rights reserved. “EVE”, “EVE Online”, “CCP”, and all related logos and images are trademarks or registered trademarks of Fenris Creations hf.
+
+This notice is available offline under **More → Copyright and trademarks**. See the [Fenris Creations announcement](https://www.eveonline.com/news/view/a-new-era) and section 7 of the [EVE Developer License Agreement](https://developers.eveonline.com/license-agreement).
 
 ## Adding a character
 
@@ -22,7 +32,7 @@ Character details lists the system separately from the station or structure and 
 
 If an older pilot needs access, tap **Authorize with EVE** beside the portrait and select that same pilot. If EVE temporarily fails to return location or ship data, use **Retry location and ship**. The details that loaded successfully stay visible.
 
-Tap the **Character background** icon beside Refresh on Character details. Choose **Ship illustration** (the default), **Current ship** or **Plain background**. Each pilot's choice is saved separately on this device. Current ship uses the hull type from the last character refresh and loads its standard render from [CCP’s image service](https://developers.eveonline.com/blog/from-image-server-to-a-whole-new-image-service). It falls back to the illustration when ship access or the image is unavailable. Refresh the character after switching ships.
+Tap the **Character background** icon beside Refresh on Character details. Choose **Ship illustration** (the default), **Current ship** or **Plain background**. Each pilot's choice is saved separately on this device. Current ship uses the hull type from the last character refresh and loads its standard render from [Fenris Creations’s image service](https://developers.eveonline.com/blog/from-image-server-to-a-whole-new-image-service). It falls back to the illustration when ship access or the image is unavailable. Refresh the character after switching ships.
 
 ## Server status
 
@@ -62,7 +72,7 @@ If the pilot placed orders for a corporation, use **Personal** and **Corporation
 
 Open **Contracts** from a character or **More → Contracts** for the active pilot. If prompted, tap **Authorize with EVE** and select the same pilot.
 
-**All** shows contracts the pilot issued, accepted or was assigned. [CCP's character contracts endpoint](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdContracts) includes the last 30 days and older contracts still in progress. **Outstanding** shows offers awaiting acceptance. **Current** shows contracts in progress.
+**All** shows contracts the pilot issued, accepted or was assigned. [Fenris Creations’ character contracts endpoint](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdContracts) includes the last 30 days and older contracts still in progress. **Outstanding** shows offers awaiting acceptance. **Current** shows contracts in progress.
 
 Tap the sort control to order by issue date, earliest deadline, highest reward or highest price. Deadlines use the offer expiry for outstanding contracts and the acceptance date plus the completion period for active deliveries. Pull down to refresh.
 
@@ -80,14 +90,14 @@ Open **Industry** on a character or **More → Industry** for the active pilot. 
 
 Open **More → Planetary Industry** or tap **Planetary** on the character page. If prompted, authorize the same pilot. The EVE permission is named `esi-planets.manage_planets.v1`. Capsuleer reads colony and extractor information and never starts or changes a program.
 
-**Colonies** lists planet and system names, planet type, command center level, pin count, active extractors and the last colony change. Planet names use [CCP’s static data service](https://developers.eveonline.com/blog/the-sde-over-http-static-data-dynamically). Planet IDs remain visible if the lookup fails.
+**Colonies** lists planet and system names, planet type, command center level, pin count, active extractors and the last colony change. Planet names use [Fenris Creations’s static data service](https://developers.eveonline.com/blog/the-sde-over-http-static-data-dynamically). Planet IDs remain visible if the lookup fails.
 
 Tap any planet in **Colonies** to open two views. The planet and solar system stay visible above both lists as you scroll. Match a facility across tabs using its name and EVE pin ID. Pull down or tap Refresh to reload the layout and contents from EVE.
 
 - **Storage** shows total capacity and a separate breakdown for each storage facility, launchpad and command center. Each row shows the quantity and volume of the item. Used volume is the sum of each quantity multiplied by the item’s unit volume. The app shows unavailable usage when contents or unit volumes are missing.
 - **Installations** lists all buildings, including processors and extractor control units. Expand a building to see its inventory, routes and production cycle when available. Items held in a processor appear here and do not count toward storage usage. Numbers beside identical building names distinguish them within the colony.
 
-Building capacities, item volumes and production schematics come from CCP’s public static data. They load when you open the planet. The app caches each downloaded layout and its contents for that pilot.
+Building capacities, item volumes and production schematics come from Fenris Creations’s public static data. They load when you open the planet. The app caches each downloaded layout and its contents for that pilot.
 
 **Extractors** shows active programs in order of expiry, followed by expired programs and extractors without a scheduled end. The remaining time updates every second. Resource, head count, cycle duration and units per cycle appear when available. Pull down or tap Refresh after restarting programs in EVE.
 
@@ -117,7 +127,7 @@ Local fits use secure storage on the device, separately for each character. They
 
 Open **More → Routes** or tap **Routes** on a character page. Select a start system and destination by name or system ID. For a pilot with location access, the planner starts from the last reported system. Tap **Use location** to check again. Manual planning works offline without signing in.
 
-**Shortest** minimizes jumps. **Safer** favors high-security systems. **Less secure** favors low-security systems. The planner uses [CCP’s route calculation guide](https://developers.eveonline.com/docs/guides/route-calculation/) with the default security penalty of 50. The security breakdown counts systems entered, excluding the start. Check every leg before traveling. The planner combines static stargates with the enabled jump bridges you supply. It excludes temporary connections, wormholes and your personal avoidance settings.
+**Shortest** minimizes jumps. **Safer** favors high-security systems. **Less secure** favors low-security systems. The planner uses [Fenris Creations’s route calculation guide](https://developers.eveonline.com/docs/guides/route-calculation/) with the default security penalty of 50. The security breakdown counts systems entered, excluding the start. Check every leg before traveling. The planner combines static stargates with the enabled jump bridges you supply. It excludes temporary connections, wormholes and your personal avoidance settings.
 
 Tap **Add stop** to plan via another system. Tap the arrows beside the start to reverse the entire trip. These edits stay on the planning screen.
 
@@ -128,7 +138,7 @@ Tap **Add stop** to plan via another system. Tap the arrows beside the start to 
 
 Each confirmation sends one target. EVE calculates the path using its own settings. If EVE does not confirm the change, check the in-game route before trying again.
 
-To update the map, extract `_sde.jsonl`, `mapRegions.jsonl`, `mapSolarSystems.jsonl` and `mapStargates.jsonl` from [CCP’s static data export](https://developers.eveonline.com/static-data) into `build/catalog-sde`. Run `dart tool/update_route_map.dart build/catalog-sde` and rebuild the app.
+To update the map, extract `_sde.jsonl`, `mapRegions.jsonl`, `mapSolarSystems.jsonl` and `mapStargates.jsonl` from [Fenris Creations’s static data export](https://developers.eveonline.com/static-data) into `build/catalog-sde`. Run `dart tool/update_route_map.dart build/catalog-sde` and rebuild the app.
 
 ### Jump bridges
 
@@ -152,9 +162,9 @@ Open **More → Database** or use the **Database** shortcut on a character page.
 
 **Overview** shows the description, physical properties and bonuses when available. **Attributes** lists base stats before pilot skills or fittings. **Skills** compares direct requirements with your selected pilot’s active levels. The five boxes show trained levels, with the required level outlined. Use **Add to skill plan** to choose a target level in a local plan. The planner includes prerequisites.
 
-The bundled catalog works offline and needs no EVE sign-in. Ship renders and item icons load on demand and use the image cache. The catalog reflects the CCP build shown in Database. New or unpublished items may be missing.
+The bundled catalog works offline and needs no EVE sign-in. Ship renders and item icons load on demand and use the image cache. The catalog reflects the EVE data build shown in Database. New or unpublished items may be missing.
 
-To refresh the catalog, extract these JSON Lines tables from [CCP’s static data export](https://developers.eveonline.com/static-data) into one folder. Use the same build as the skill catalog.
+To refresh the catalog, extract these JSON Lines tables from [Fenris Creations’s static data export](https://developers.eveonline.com/static-data) into one folder. Use the same build as the skill catalog.
 
 - `_sde`, `categories`, `groups`, `types`, `races`, `metaGroups`
 - `dogmaAttributes`, `dogmaAttributeCategories`, `dogmaUnits`, `typeDogma`, `typeBonus`
@@ -175,13 +185,13 @@ Open **More → Social** or tap **Social** on a character page. Existing pilots 
 
 - **Contacts** shows the pilot’s personal ratings, contact types, labels and any watched or blocked flags reported by EVE. Search by name, ID or label. Filter by contact type, watched or blocked status, or a label.
 - **Standings** shows the standings that factions, NPC corporations and agents have toward the pilot. Select a type to narrow the list. Positive standings are green with a plus sign, negative standings are red with a minus sign, and neutral standings are gray.
-- **Agents** lists agents with a standing toward this pilot. Expand one to look up its corporation, location, level, division and locator status where available. The app requests public NPC data from CCP only when you open an agent.
+- **Agents** lists agents with a standing toward this pilot. Expand one to look up its corporation, location, level, division and locator status where available. The app requests public NPC data from Fenris Creations only when you open an agent.
 
 Use the sort menu for name, highest standing or lowest standing. Tap Refresh or pull down to update. Standings and Agents share a single report. If a name cannot be resolved, the ID remains visible. Capsuleer caches social reports for the pilot and makes no edits in EVE.
 
 ## Personal wallet
 
-Choose a character on Home and open **Wallet**. If prompted, tap **Authorize with EVE** and select that same character. The app registration needs `esi-wallet.read_character_wallet.v1` in [CCP My Applications](https://developers.eveonline.com/applications). Pilots who already approved Home details can use Wallet immediately. Wallet access alone also shows the balance on Home and leaves location and ship access optional.
+Choose a character on Home and open **Wallet**. If prompted, tap **Authorize with EVE** and select that same character. The app registration needs `esi-wallet.read_character_wallet.v1` in [My Applications](https://developers.eveonline.com/applications). Pilots who already approved Home details can use Wallet immediately. Wallet access alone also shows the balance on Home and leaves location and ship access optional.
 
 **Journal** lists credits and debits with descriptions and resulting balances when supplied. **Transactions** shows market purchases and sales with quantities, unit prices and signed totals before fees. Pull down to refresh or tap **Load older entries** at the bottom of a list. Downloaded wallet pages are cached for that pilot.
 
@@ -193,9 +203,9 @@ Select a pilot on Home and open **Assets**. If prompted, tap **Authorize with EV
 
 Choose **Locations** or **Categories** to browse the same inventory without reloading it. Expand a category to see items sorted by name, with the location, container path and quantity for each stack. Search by item, location or container in either view, or by category name in Categories. Items inside ships and containers retain their outer location. Pull down to refresh all inventory pages. Public name lookups use only type, station and system IDs.
 
-Categories come from a bundled index of CCP item types. New or unknown types appear under **Uncategorized**. To regenerate the index, extract `_sde.jsonl`, `categories.jsonl`, `groups.jsonl` and `types.jsonl` from [CCP's JSON Lines static data](https://developers.eveonline.com/static-data) into `build/` and run `dart tool/update_asset_categories.dart`.
+Categories come from a bundled index of EVE item types. New or unknown types appear under **Uncategorized**. To regenerate the index, extract `_sde.jsonl`, `categories.jsonl`, `groups.jsonl` and `types.jsonl` from [Fenris Creations’ JSON Lines static data](https://developers.eveonline.com/static-data) into `build/` and run `dart tool/update_asset_categories.dart`.
 
-For numbered locations, enable `esi-universe.read_structures.v1` in [CCP My Applications](https://developers.eveonline.com/applications). In **Assets**, tap **Resolve locations** and authorize the same pilot. The app checks each unresolved location against EVE's structure endpoint. The permission lets the app request names but does not change the pilot's access to a structure. Inaccessible or missing structures keep their IDs. Structure names are cached separately for each pilot.
+For numbered locations, enable `esi-universe.read_structures.v1` in [My Applications](https://developers.eveonline.com/applications). In **Assets**, tap **Resolve locations** and authorize the same pilot. The app checks each unresolved location against EVE's structure endpoint. The permission lets the app request names but does not change the pilot's access to a structure. Inaccessible or missing structures keep their IDs. Structure names are cached separately for each pilot.
 
 On each load and refresh, Assets checks every unresolved structure for a **last known system**. This includes new locations, pilots without structure permissions and locations skipped when EVE interrupts lookups. For authorized pilots, the app first checks systems EVE returned to that pilot during this session. For missing matches it downloads the [EVE Ref public structures directory](https://docs.everef.net/datasets/structures) and matches IDs locally. It sends no pilot credentials or inventory IDs to EVE Ref. The public directory is cached for six hours. Historical matches do not confirm current access. Search by system name or location ID. Unmatched locations keep their numeric ID.
 
@@ -227,7 +237,7 @@ Each skill shows estimated SP/hr beside its invested SP or **Untrained** label w
 - **Can train** includes new skills and partially trained skills below level 5 whose prerequisites are met by the pilot's active levels. Skills with reduced active levels are excluded. Skillbooks and clone limits can still affect training.
 - **All skills** includes the published catalog and any additional skills returned for the pilot. Each unfulfilled prerequisite is listed with its required level.
 
-To update the bundled catalog, download CCP's [JSON Lines static data](https://developers.eveonline.com/static-data). Extract `_sde.jsonl`, `groups.jsonl`, `types.jsonl`, `dogmaAttributes.jsonl` and `typeDogma.jsonl` into `build/`, then run `dart tool/update_skill_groups.dart` from the project root.
+To update the bundled catalog, download Fenris Creations’ [JSON Lines static data](https://developers.eveonline.com/static-data). Extract `_sde.jsonl`, `groups.jsonl`, `types.jsonl`, `dogmaAttributes.jsonl` and `typeDogma.jsonl` into `build/`, then run `dart tool/update_skill_groups.dart` from the project root.
 
 Each row shows invested SP and flags any difference between trained and active levels. The header shows total and unallocated SP. Demo mode shows a sample of three skills.
 
@@ -288,9 +298,9 @@ A successful check updates that pilot’s alert schedule and the active pilot’
 
 Android may delay checks and alerts to save battery. After force-stopping the app, open it again to resume updates. Pull down on Home for an immediate refresh after editing a queue in EVE.
 
-## CCP registration reference
+## EVE registration reference
 
-The private APK uses the same CCP registration and callback as the development build. In [My Applications](https://developers.eveonline.com/applications), keep the 24 scopes listed below for Capsuleer. After development, disable other ESI scopes on that registration if no other client uses it. Changes affect every build that shares the client ID.
+The private APK uses the same EVE registration and callback as the development build. In [My Applications](https://developers.eveonline.com/applications), keep the 24 scopes listed below for Capsuleer. After development, disable other ESI scopes on that registration if no other client uses it. Changes affect every build that shares the client ID.
 
 Run `dart run tool/check_esi_scopes.dart --list` to compare the sign-in list with the [ESI specification](https://esi.evetech.net/meta/openapi.json) for the app's [compatibility date](https://developers.eveonline.com/docs/services/esi/overview/). It checks 34 authenticated routes and prints the scopes to keep alongside the other scopes in the specification. It cannot inspect or edit a private registration. Update the route inventory in the tool when adding authenticated calls.
 
@@ -335,7 +345,7 @@ This project already includes the public EVE Capsuleer Client ID in lib/eve_sso.
    eveauth-capsuleer://sso/callback
    ```
 
-5. Save and open the application details. Copy the **Client ID**. Leave any secret on CCP's site. Never paste passwords, client secrets, tokens or browser callback URLs containing codes into source files, chat or GitHub.
+5. Save and open the application details. Copy the **Client ID**. Leave any secret on Fenris Creations’ site. Never paste passwords, client secrets, tokens or browser callback URLs containing codes into source files, chat or GitHub.
 
 ## Run on the Android emulator
 
@@ -345,7 +355,7 @@ Start the Pixel emulator, select it in VS Code and press F5. You can also run th
 & "$HOME\development\flutter\bin\flutter.bat" run -d emulator-5554
 ```
 
-If the emulator number changes, use `& "$HOME\development\flutter\bin\flutter.bat" devices` to see the current ID. To use a separate CCP registration, append `--dart-define=EVE_CLIENT_ID=YOUR_CLIENT_ID` with its public ID to the run command.
+If the emulator number changes, use `& "$HOME\development\flutter\bin\flutter.bat" devices` to see the current ID. To use a separate EVE registration, append `--dart-define=EVE_CLIENT_ID=YOUR_CLIENT_ID` with its public ID to the run command.
 
 ## Android sign-in checklist
 
@@ -353,9 +363,9 @@ Live testing on the emulator confirmed sign-in, reopening the app with a saved c
 
 - Open **More > Manage Characters**. Tap the EVE login button. Check that the browser is on login.eveonline.com before entering credentials. Cancel once and confirm the existing roster stays intact.
 - Try again, pick a character and review the full permission list, including waypoint access. After approval, return to **Home** and compare the character name, total SP and training queue with EVE. Verify that Wallet, Assets, Pilot sheet, Market, Contracts and Industry open without separate approvals.
-- Add another character. Use CCP's account switch or sign out in the browser if you need a different account. Each approval covers one character. Tap either name to switch. Signing in again with the same character should update its entry.
+- Add another character. Use Fenris Creations’ account switch or sign out in the browser if you need a different account. Each approval covers one character. Tap either name to switch. Signing in again with the same character should update its entry.
 - Close and reopen the installed app and check that the selected character and SP return. Try the refresh icon. Remove a character and confirm the other remains. Removing the last one should restore the demo.
-- Removal forgets a sign-in on this device. To revoke CCP access too, use **Authorized Applications** on the EVE developer site.
+- Removal forgets a sign-in on this device. To revoke EVE access too, use **Authorized Applications** on the EVE developer site.
 
 A refresh token is a long-lived credential used to request a short-lived access token. Android secure storage holds the roster and refresh tokens. Access tokens stay in memory. If the browser returns to a closed app or access was revoked, sign in again. If the browser fails to return, compare the callback with both lib/eve_sso.dart and android/app/src/main/AndroidManifest.xml.
 
@@ -384,6 +394,6 @@ Get-FileHash build/app/outputs/flutter-apk/app-release.apk -Algorithm SHA256
 & "$HOME\development\flutter\bin\flutter.bat" test
 ```
 
-Automated tests use simulated CCP responses and storage. They do not prove a live login or device encryption. This checkout contains Android only. iPhone platform setup and testing remain future work.
+Automated tests use simulated EVE API responses and storage. They do not prove a live login or device encryption. This checkout contains Android only. iPhone platform setup and testing remain future work.
 
-See [CCP SSO and login button artwork](https://developers.eveonline.com/docs/services/sso/) and [ESI overview](https://developers.eveonline.com/docs/services/esi/overview/).
+See [EVE SSO and login button artwork](https://developers.eveonline.com/docs/services/sso/) and [ESI overview](https://developers.eveonline.com/docs/services/esi/overview/).

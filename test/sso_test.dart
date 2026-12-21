@@ -113,7 +113,7 @@ void main() {
     expect(scopes.toSet(), audit.requiredGrants.values.toSet());
     final instructions = File('README.md')
         .readAsStringSync()
-        .split('## CCP registration reference')
+        .split('## EVE registration reference')
         .last
         .split('## Run on')
         .first;

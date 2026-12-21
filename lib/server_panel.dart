@@ -297,7 +297,7 @@ class _ServerPanelState extends State<ServerPanel> with WidgetsBindingObserver {
               row('Server build', Text(count.version)),
             ],
           ]),
-          heading('CCP service reports'),
+          heading('Fenris Creations service reports'),
           card([
             row('Game server', status(report?.game ?? ServiceState.unknown)),
             row('Login', status(report?.login ?? ServiceState.unknown)),

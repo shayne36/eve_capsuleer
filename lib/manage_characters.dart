@@ -48,7 +48,7 @@ class ManageCharacters extends StatelessWidget {
             TextButton(onPressed: c.load, child: const Text('Retry')),
           if (!c.configured)
             const SelectableText(
-              'Sign-in needs a CCP client ID. Follow the setup steps in README.md and restart with EVE_CLIENT_ID.\n\nCallback URI\n$callback',
+              'Sign-in needs an EVE client ID. Follow the setup steps in README.md and restart with EVE_CLIENT_ID.\n\nCallback URI\n$callback',
             )
           else ...[
             const Text(newPilotNotice),
