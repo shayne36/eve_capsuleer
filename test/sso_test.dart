@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:eve_capsuleer/characters.dart';
@@ -10,6 +11,7 @@ import 'package:http/testing.dart';
 import 'package:jose/jose.dart';
 
 import 'characters_test.dart' show FakeEsi;
+import '../tool/check_esi_scopes.dart' as audit;
 
 void main() {
   final key = JsonWebKey.generate('RS256', keyBitLength: 2048);
@@ -108,6 +110,19 @@ void main() {
       for (final report in CorpReport.values) report.scope,
     ];
     expect(scopes.toSet(), hasLength(scopes.length));
+    expect(scopes.toSet(), audit.requiredGrants.values.toSet());
+    final instructions = File('README.md')
+        .readAsStringSync()
+        .split('## CCP registration reference')
+        .last
+        .split('## Run on')
+        .first;
+    final documented = const LineSplitter()
+        .convert(instructions)
+        .map((line) => line.trim())
+        .where((line) => line.startsWith('esi-'));
+    expect(documented, unorderedEquals(scopes));
+    expect(instructions, contains(callback));
     expect(scopes, contains(walletScope));
     expect(
       scopes,
@@ -605,6 +620,63 @@ void main() {
       );
     },
   );
+  test('consent denial does not describe waypoint access as read-only', () async {
+    final denied = EveSso(
+      MockClient((_) async => fail('No token request after denial')),
+      openBrowser: (url) async =>
+          '$callback?error=access_denied&state=${url.queryParameters['state']}',
+    );
+    await expectLater(
+      denied.login(pilotAccess: {PilotAccess.waypoint}),
+      throwsA(
+        isA<SignInFailure>().having(
+          (error) => error.message,
+          'message',
+          isNot(contains('read-only')),
+        ),
+      ),
+    );
+  });
+
+  test('release check detects missing routes and unexpected grants', () {
+    final paths = <String, dynamic>{};
+    for (final entry in audit.requiredGrants.entries) {
+      final (method, path) = entry.key;
+      paths[path] = {
+        method: {
+          'security': [
+            {
+              'OAuth2': [entry.value],
+            },
+          ],
+        },
+      };
+    }
+    final published = audit.requiredGrants.values.toSet();
+    expect(audit.compareSpec(paths, published), isEmpty);
+    expect(audit.compareSpec(paths, published.difference({skillsScope})), [
+      contains(skillsScope),
+    ]);
+    final grant =
+        paths['/characters/{character_id}/wallet']['get']['security'].single;
+    grant['ExtraScheme'] = <String>[];
+    expect(audit.compareSpec(paths, published), [contains('ExtraScheme')]);
+    grant.remove('ExtraScheme');
+    paths.remove('/characters/{character_id}/skills');
+    paths['/ui/autopilot/waypoint']['post']['security'] = [
+      {
+        'OAuth2': [skillsScope],
+      },
+    ];
+    expect(audit.compareSpec(paths, published), hasLength(2));
+    expect(
+      audit.requiredGrants.entries
+          .where((e) => e.key.$1 != 'get')
+          .map((e) => e.value),
+      [PilotAccess.waypoint.scope],
+    );
+  });
+
   test('PKCE login and rotated refresh', () async {
     expect((await sso.login()).id, 42);
     expect((await sso.refresh(42, 'old')).refresh, 'new');

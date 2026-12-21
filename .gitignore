@@ -61,3 +61,4 @@ key.properties
 *.sqlite*
 *.apk
 *.aab
+/private-test/

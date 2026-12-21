@@ -11,6 +11,7 @@ import 'package:jose/jose.dart';
 
 import 'calendar_data.dart';
 import 'contract.dart';
+import 'esi_permissions.dart';
 import 'eve_cache.dart';
 import 'fitting_data.dart';
 import 'industry_data.dart';
@@ -20,68 +21,11 @@ import 'server_status.dart';
 import 'social_data.dart';
 import 'isk.dart';
 
+export 'esi_permissions.dart';
+
 const callback = 'eveauth-capsuleer://sso/callback';
 const newPilotNotice =
     'Sign in once per character. EVE Capsuleer reads skills, training, pilot details, location, ship, wallet, assets, structures, market orders, contracts, industry jobs, mining, planetary colonies, EVE Mail, calendar events, fittings, contacts, standings and corporation reports. Your corporation roles determine which reports you can view. Routes can set a destination or add a waypoint in EVE only after you confirm.';
-const skillsScope = 'esi-skills.read_skills.v1';
-const queueScope = 'esi-skills.read_skillqueue.v1';
-
-enum PilotAccess {
-  fatigue('Jump fatigue', 'esi-characters.read_fatigue.v1'),
-  clones('Home and jump clones', 'esi-clones.read_clones.v1'),
-  implants('Active implants', 'esi-clones.read_implants.v1'),
-  orders('Market orders', 'esi-markets.read_character_orders.v1'),
-  contracts('Contracts', 'esi-contracts.read_character_contracts.v1'),
-  jobs('Industry jobs', 'esi-industry.read_character_jobs.v1'),
-  mining('Mining ledger', 'esi-industry.read_character_mining.v1'),
-  planets('Planetary Industry', 'esi-planets.manage_planets.v1'),
-  mail('EVE Mail', 'esi-mail.read_mail.v1'),
-  calendar('Calendar', 'esi-calendar.read_calendar_events.v1'),
-  waypoint('Set EVE waypoints', 'esi-ui.write_waypoint.v1'),
-  fittings('Fittings', 'esi-fittings.read_fittings.v1'),
-  contacts('Contacts and labels', 'esi-characters.read_contacts.v1'),
-  standings('NPC standings', 'esi-characters.read_standings.v1');
-
-  static const sheet = {fatigue, clones, implants};
-  static const industry = {jobs, mining};
-  static const social = {contacts, standings};
-
-  const PilotAccess(this.label, this.scope);
-  final String label, scope;
-}
-
-enum CorpReport {
-  members(
-    'Members',
-    'members',
-    'esi-corporations.read_corporation_membership.v1',
-    'Corporation member',
-  ),
-  wallets(
-    'Wallet balances',
-    'wallets',
-    'esi-wallet.read_corporation_wallets.v1',
-    'Accountant or Junior Accountant',
-  ),
-  divisions(
-    'Division names',
-    'divisions',
-    'esi-corporations.read_divisions.v1',
-    'Director',
-  );
-
-  const CorpReport(this.title, this.path, this.scope, this.role);
-  final String title, path, scope, role;
-}
-
-const walletScope = 'esi-wallet.read_character_wallet.v1';
-const assetsScope = 'esi-assets.read_assets.v1';
-const structuresScope = 'esi-universe.read_structures.v1';
-const homeScopes = [
-  walletScope,
-  'esi-location.read_location.v1',
-  'esi-location.read_ship_type.v1',
-];
 const _login = 'https://login.eveonline.com';
 const _headers = {'User-Agent': 'EVE Capsuleer/1.0 (Android)'};
 
@@ -152,17 +96,14 @@ class EveSso {
         'response_type': 'code',
         'client_id': clientId,
         'redirect_uri': callback,
-        'scope': [
-          skillsScope,
-          queueScope,
-          if (homeDetails) ...homeScopes,
-          if (wallet && !homeDetails) walletScope,
-          if (assets) assetsScope,
-          if (structures) structuresScope,
-          for (final access in PilotAccess.values)
-            if (pilotAccess.contains(access)) access.scope,
-          for (final report in reports) report.scope,
-        ].join(' '),
+        'scope': loginScopes(
+          homeDetails: homeDetails,
+          wallet: wallet,
+          assets: assets,
+          structures: structures,
+          pilotAccess: pilotAccess,
+          reports: reports,
+        ).join(' '),
         'state': state,
         'code_challenge_method': 'S256',
         'code_challenge': _encode(sha256.convert(ascii.encode(verifier)).bytes),
@@ -198,7 +139,7 @@ class EveSso {
         );
       }
       throw const SignInFailure(
-        'EVE did not grant access. Sign in again to approve the requested read-only permissions.',
+        'EVE did not grant access. Sign in again to review the requested permissions.',
       );
     }
     final session = await _exchange({
@@ -577,7 +518,7 @@ class Esi {
 
   static const _esiHeaders = {
     ..._headers,
-    'X-Compatibility-Date': '2026-12-17',
+    'X-Compatibility-Date': esiCompatibilityDate,
   };
   late final server = ServerStatus(
     client,

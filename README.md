@@ -284,6 +284,12 @@ Android may delay checks and alerts to save battery. After force-stopping the ap
 
 ## CCP registration reference
 
+The private APK uses the same CCP registration and callback as the development build. In [My Applications](https://developers.eveonline.com/applications), keep the 24 scopes listed below for Capsuleer. After development, disable other ESI scopes on that registration if no other client uses it. Changes affect every build that shares the client ID.
+
+Run `dart run tool/check_esi_scopes.dart --list` to compare the sign-in list with the [ESI specification](https://esi.evetech.net/meta/openapi.json) for the app's [compatibility date](https://developers.eveonline.com/docs/services/esi/overview/). It checks 34 authenticated routes and prints the scopes to keep alongside the other scopes in the specification. It cannot inspect or edit a private registration. Update the route inventory in the tool when adding authenticated calls.
+
+The only game change Capsuleer sends is a waypoint or destination confirmed in Routes. Both planetary read endpoints require `esi-planets.manage_planets.v1`. Capsuleer only reads colonies and layouts. Corporation reports also require the appropriate membership or role in EVE. Public server status and offline routing require no sign-in.
+
 This project already includes the public EVE Capsuleer Client ID in lib/eve_sso.dart. You can skip registration and go straight to running the app. Follow these steps only if registering a separate application.
 
 1. Open [My Applications](https://developers.eveonline.com/applications) in a browser and sign in to EVE. Review the developer agreement if prompted.
@@ -346,6 +352,24 @@ Live testing on the emulator confirmed sign-in, reopening the app with a saved c
 - Removal forgets a sign-in on this device. To revoke CCP access too, use **Authorized Applications** on the EVE developer site.
 
 A refresh token is a long-lived credential used to request a short-lived access token. Android secure storage holds the roster and refresh tokens. Access tokens stay in memory. If the browser returns to a closed app or access was revoked, sign in again. If the browser fails to return, compare the callback with both lib/eve_sso.dart and android/app/src/main/AndroidManifest.xml.
+
+## Private Android testing
+
+Install the signed APK on the test phone, approve installation from the chosen file manager if Android prompts, then open **EVE Capsuleer**. You can check Tranquility, browse the database and try offline routing before adding a character. To connect a pilot, use **More → Manage Characters**. Review the requested permissions on EVE's sign-in screen.
+
+The private APK uses `io.github.shayne36.evecapsuleer` and has its own accounts, cache and settings. Development builds keep `com.example.eve_capsuleer`. Both use the same callback scheme. If installed together, select the build that started sign-in when Android prompts. A separate test device avoids this ambiguity.
+
+For updates, keep the same app ID and signing key and increment the build number in `pubspec.yaml`. Install the next APK over the previous one to keep its data. The [Android signing key](https://docs.flutter.dev/deployment/android#sign-the-app) and password file live outside the repository in `~/.android/eve-capsuleer/`. Store an encrypted backup of **both** `capsuleer.p12` and `key.properties`. Keep them private. Send testers only the APK and its checksum.
+
+On another build machine, restore those files first. For a completely new signing identity on Windows, `tool/new_private_signing_key.ps1` creates the files once and refuses to replace an existing directory. A different key cannot update the current private installation.
+
+```powershell
+dart run tool/check_esi_scopes.dart --list
+flutter analyze
+flutter test
+flutter build apk --release
+Get-FileHash build/app/outputs/flutter-apk/app-release.apk -Algorithm SHA256
+```
 
 ## Development checks
 
