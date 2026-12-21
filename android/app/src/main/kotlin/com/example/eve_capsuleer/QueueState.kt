@@ -59,12 +59,13 @@ internal fun widgetClock(deadline: Long, now: Long): WidgetClock {
     return WidgetClock(base, format, refreshAt)
 }
 
-internal fun queueTimestamp(millis: Long, eveTime: Boolean): String {
+internal fun queueTimestamp(millis: Long, eveTime: Boolean, seconds: Boolean = false): String {
     val format = if (eveTime) {
-        SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.ROOT).apply {
+        val clock = if (seconds) "HH:mm:ss" else "HH:mm"
+        SimpleDateFormat("yyyy-MM-dd $clock 'UTC'", Locale.ROOT).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
-    } else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+    } else DateFormat.getDateTimeInstance(DateFormat.SHORT, if (seconds) DateFormat.MEDIUM else DateFormat.SHORT)
     return format.format(Date(millis))
 }
 
@@ -323,15 +324,16 @@ class QueueState(private val context: Context) {
                 val row = rows.getJSONObject(first)
                 val start = row.optLong("start",0)
                 val end = row.optLong("end",0)
-                val deadline = if (end > 0 && start > now) start else end
-                if (deadline > now) next = minOf(next, widgetClock(deadline, now).refreshAt)
+                if (end > 0 && start > now) next = minOf(next, start)
+                if (end > now) next = minOf(next, widgetClock(end, now).refreshAt)
                 val status = when {
                     end == 0L -> "Paused"
-                    start > now -> "Starts in"
+                    start > now -> "Starts ${queueTimestamp(start, eveTime)}"
                     else -> "${rows.length()-first} queued"
                 }
                 val pct = if (start in 1..now && end > now) ((now-start)*100/(end-start)).toInt() else -1
-                render("$name · $status",row.getString("title"),deadline,stamp,pct)
+                val finish = if (end > now) "Ends ${queueTimestamp(end, eveTime, seconds = true)}" else null
+                render("$name · $status",row.getString("title"),end,stamp,pct,finish)
             }
         }
         edit.apply()
@@ -341,7 +343,8 @@ class QueueState(private val context: Context) {
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,pending)
     }
 
-    private fun render(name: String, skill: String, deadline: Long, status: String, progress: Int = -1) {
+    private fun render(name: String, skill: String, deadline: Long, status: String,
+                       progress: Int = -1, finish: String? = null) {
         val now = System.currentTimeMillis()
         val clock = widgetClock(deadline, now)
         val base = SystemClock.elapsedRealtime() + (clock.base - now)
@@ -393,6 +396,12 @@ class QueueState(private val context: Context) {
             view.setInt(R.id.skill, "setMaxLines", lines)
             space -= fit(R.id.skill, title, Typeface.DEFAULT_BOLD,
                 if (compact) 12 else if (expanded) 18 else 16, 10, lines)
+            val finishHeight = finish?.let { fit(R.id.finish_time, it, Typeface.DEFAULT, 13, 10, 2) }
+            if (finishHeight != null && finishHeight <= space) {
+                view.setTextViewText(R.id.finish_time, finish)
+                view.setViewVisibility(R.id.finish_time, View.VISIBLE)
+                space -= finishHeight
+            } else view.setViewVisibility(R.id.finish_time, View.GONE)
             val pilotHeight = fit(R.id.pilot, name, Typeface.DEFAULT, if (compact) 11 else 13, 10)
             view.setTextViewText(R.id.pilot, name)
             view.setViewVisibility(R.id.pilot, if (pilotHeight <= space) View.VISIBLE else View.GONE)

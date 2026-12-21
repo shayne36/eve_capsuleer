@@ -400,6 +400,8 @@ typedef CloneSheet = ({
 });
 typedef SkillSheet = ({int total, int unallocated, List<Skill> skills});
 typedef Training = ({
+  int? startSp,
+  int? endSp,
   int id,
   int level,
   int position,
@@ -1577,6 +1579,8 @@ class Esi {
           id: row['skill_id'] as int,
           level: row['finished_level'] as int,
           position: row['queue_position'] as int,
+          startSp: row['training_start_sp'] as int?,
+          endSp: row['level_end_sp'] as int?,
           start: date(row['start_date']),
           finish: date(row['finish_date']),
         ),

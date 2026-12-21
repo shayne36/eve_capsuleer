@@ -3,7 +3,7 @@ import 'dart:io';
 
 // Extract CCP's JSONL static data to build/ before running this tool.
 Stream<Map<String, dynamic>> rows(String name) async* {
-  final lines = File('build/$name.jsonl')
+  final lines = File('$directory/$name.jsonl')
       .openRead()
       .transform(utf8.decoder)
       .transform(const LineSplitter());
@@ -14,7 +14,10 @@ Stream<Map<String, dynamic>> rows(String name) async* {
 
 String literal(String value) => jsonEncode(value).replaceAll(r'$', r'\$');
 
-Future<void> main() async {
+late final String directory;
+
+Future<void> main(List<String> args) async {
+  directory = args.isEmpty ? 'build' : args.single;
   final build = (await rows('_sde').first)['buildNumber'];
   final groups = <int, String>{};
   await for (final group in rows('groups')) {
@@ -35,13 +38,23 @@ Future<void> main() async {
   final attributes = <String, int>{};
   await for (final attr in rows('dogmaAttributes')) {
     final name = attr['name'];
-    if (name is String &&
-        (name.startsWith('requiredSkill') || name == 'skillTimeConstant')) {
+    if (name is String) {
       attributes[name] = attr['_key'] as int;
     }
   }
   final requirements = <int, Map<int, int>>{};
   final ranks = <int, int>{};
+  final labels = {
+    for (final label in [
+      'Intelligence',
+      'Memory',
+      'Perception',
+      'Willpower',
+      'Charisma',
+    ])
+      attributes[label.toLowerCase()]!: label,
+  };
+  final pairs = <(String, String), List<int>>{};
   await for (final row in rows('typeDogma')) {
     final id = row['_key'] as int;
     if (!skills.containsKey(id)) continue;
@@ -54,6 +67,12 @@ Future<void> main() async {
       throw FormatException('Missing rank for $id');
     }
     ranks[id] = rank;
+    final primary = labels[values[attributes['primaryAttribute']]];
+    final secondary = labels[values[attributes['secondaryAttribute']]];
+    if (primary == null || secondary == null) {
+      throw FormatException('Missing training attributes for $id');
+    }
+    pairs.putIfAbsent((primary, secondary), () => []).add(id);
     final required = <int, int>{};
     for (var i = 1; i <= 6; i++) {
       final key = 'requiredSkill$i';
@@ -84,6 +103,13 @@ Future<void> main() async {
     final s = skills[id]!;
     source.writeln(
       '  $id: (name: ${literal(s.name)}, group: ${literal(s.group)}, rank: ${ranks[id]}, requirements: ${requirements[id]}),',
+    );
+  }
+  source.writeln('};');
+  source.writeln('final skillAttributes = <int, (String, String)>{');
+  for (final pair in pairs.entries) {
+    source.writeln(
+      "  for (final id in const ${pair.value}) id: ('${pair.key.$1}', '${pair.key.$2}'),",
     );
   }
   source.writeln('};');

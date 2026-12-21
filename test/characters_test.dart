@@ -109,7 +109,15 @@ class FakeEsi extends Esi {
   };
   @override
   Future<List<Training>> queue(Session session) async => [
-    (id: session.id, level: 3, position: 0, start: null, finish: null),
+    (
+      id: session.id,
+      level: 3,
+      position: 0,
+      startSp: null,
+      endSp: null,
+      start: null,
+      finish: null,
+    ),
   ];
 }
 

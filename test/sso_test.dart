@@ -560,12 +560,15 @@ void main() {
         return Response('''[
         {"queue_position":1,"skill_id":11,"finished_level":4},
         {"queue_position":0,"skill_id":22,"finished_level":2,
+        "training_start_sp":550,"level_end_sp":1415,
         "start_date":"2026-12-18T10:00:00Z","finish_date":"2026-12-18T12:00:00Z"}
       ]''', 200);
       }),
     );
     final queue = await esi.queue(session);
     expect(queue.first.id, 22);
+    expect(queue.first.startSp, 550);
+    expect(queue.first.endSp, 1415);
     expect(queue.first.finish, DateTime.utc(2026, 12, 18, 12));
     expect(queue.last.finish, isNull);
   });

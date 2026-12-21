@@ -243,13 +243,17 @@ Each queue entry shows five boxes. Cyan shows completed levels, and an amber out
 
 Every sign-in requests read-only access to skills and the training queue. The app loads all saved pilots at startup and on Home refresh. Signing in, switching pilots or refreshing Skills loads that pilot's queue. Pilots saved before queue access was granted can still see their skills. Tap **Sign in** on Home or Skills and select the same pilot to approve queue access once.
 
-On Home or Skills, expand the training card to see upcoming levels and remaining queue time. The progress bar shows elapsed time in the current training interval. Countdowns use the device clock and the latest schedule returned by ESI. Refresh after changing the queue in EVE or when the schedule ends. Entries without a finish time appear as paused or unscheduled.
+Home and Skills show the scheduled completion date and time alongside a live countdown. Expand the training card to see both for upcoming levels and the whole queue. The progress bar shows elapsed time in the current training interval. Countdowns use the device clock and the latest schedule returned by ESI. Refresh after changing the queue in EVE or when the schedule ends. Entries without a finish time appear as paused or unscheduled.
+
+Each level shows SP left and estimated SP per hour. Capsuleer uses the pilot’s current primary and secondary attributes for that skill. The full rate is 60 times the primary value plus 30 times the secondary value. Capsuleer uses half that rate when the scheduled duration matches half-speed training. The estimate assumes current attributes stay in effect.
+
+SP left counts down from the training start SP to the target level using the scheduled interval. When those values are missing, Capsuleer uses the latest skill sheet and level thresholds where possible. The queue total appears when every pending level has a known SP balance.
 
 ## Android alerts and widget
 
 Open **More > Queue alerts & widget**. Each pilot can receive completion alerts or a reminder 15 minutes, one hour, six hours or one day before the last scheduled level finishes. Alerts start off. Use **Send test notification** to check Android permission without changing either setting.
 
-Use **Add widget** or the launcher's Widgets menu. Long-press the placed widget and drag the handles to resize it horizontally or vertically. Text scales down to fit the available space. The skill and countdown take priority, with the pilot, progress bar and last sync time shown when space allows. Exact sizes depend on your launcher.
+Use **Add widget** or the launcher's Widgets menu. Long-press the placed widget and drag the handles to resize it horizontally or vertically. Text scales down to fit the available space. The skill and completion countdown take priority, with the finish date and time, pilot, progress bar and last sync time shown when space allows. Exact sizes depend on your launcher.
 
 The widget follows the active pilot. The countdown shows days followed by hours, minutes and seconds. For example, `2d 1:03:45` means two days, one hour, three minutes and 45 seconds. Android ticks the clock locally. The progress bar refreshes when the widget updates. Tapping the widget opens EVE Capsuleer.
 

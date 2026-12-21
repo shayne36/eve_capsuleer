@@ -46,6 +46,9 @@ enum TimeMode {
     return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
   }
 
+  String completion(DateTime value) =>
+      '${calendar(value)} ${convert(value).year} ${clock(value, seconds: true)}${this == eve ? ' UTC' : ''}';
+
   String schedule(DateTime value) =>
       '${calendar(value)} ${clock(value)}${this == eve ? ' UTC' : ''}';
 }

@@ -423,6 +423,8 @@ void main() {
       id: 1,
       level: 2,
       position: 0,
+      startSp: null,
+      endSp: null,
       start: now.subtract(const Duration(hours: 2)),
       finish: now.subtract(const Duration(hours: 1)),
     );
@@ -436,11 +438,15 @@ void main() {
         id: 2,
         level: 3,
         position: 1,
+        startSp: null,
+        endSp: null,
         start: now.add(const Duration(hours: 1)),
         finish: now.add(const Duration(hours: 2)),
       ),
     ]);
     expect(find.textContaining('Starts in'), findsOneWidget);
+    expect(find.textContaining('remaining'), findsOneWidget);
+    expect(find.textContaining('Ends '), findsOneWidget);
     expect(
       tester.widget<SkillLevelBoxes>(find.byType(SkillLevelBoxes)).training,
       isFalse,
@@ -465,25 +471,40 @@ void main() {
         id: 1,
         level: 3,
         position: 0,
+        startSp: null,
+        endSp: null,
         start: now.subtract(const Duration(hours: 1)),
         finish: finish,
       ),
-      (id: 2, level: 4, position: 1, start: finish, finish: end),
+      (
+        id: 2,
+        level: 4,
+        position: 1,
+        startSp: null,
+        endSp: null,
+        start: finish,
+        finish: end,
+      ),
     ]);
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: TrainingCard(roster, compact: true))),
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('Ends ${TimeMode.local.schedule(finish)}'),
+      find.textContaining('Ends ${TimeMode.local.completion(finish)}\n'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('Queue ends ${TimeMode.local.schedule(end)}'),
+      find.textContaining('Queue ends ${TimeMode.local.completion(end)}'),
       findsOneWidget,
     );
     await tester.tap(find.textContaining('Training queue (2)'));
     await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Ends ${TimeMode.local.completion(end)}\n'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('remaining'), findsNWidgets(3));
     expect(find.textContaining('Test skill 2'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -501,6 +522,8 @@ void main() {
           id: 1,
           level: 3,
           position: 0,
+          startSp: null,
+          endSp: null,
           start: now.subtract(const Duration(hours: 1)),
           finish: now.add(const Duration(hours: 1)),
         ),
@@ -508,6 +531,8 @@ void main() {
           id: 1,
           level: 4,
           position: 1,
+          startSp: null,
+          endSp: null,
           start: now.add(const Duration(hours: 1)),
           finish: now.add(const Duration(hours: 2)),
         ),
@@ -549,6 +574,8 @@ void main() {
       id: 1,
       level: 3,
       position: 0,
+      startSp: null,
+      endSp: null,
       start: start,
       finish: start.add(const Duration(hours: 2)),
     );
@@ -556,6 +583,55 @@ void main() {
     expect(trainingProgress(item, start.add(const Duration(hours: 1))), 0.5);
     expect(trainingProgress(item, start.add(const Duration(hours: 3))), 1);
     expect(countdown(const Duration(hours: 62, seconds: 4)), '2d 14:00:04');
+  });
+
+  test('training uses partial SP and each skill’s primary and secondary attributes', () {
+    final start = DateTime.utc(2026);
+    Training level(int hours) => (
+      id: 3300,
+      level: 3,
+      position: 0,
+      start: start,
+      finish: start.add(Duration(hours: hours)),
+      startSp: 5900,
+      endSp: 8000,
+    );
+    const attributes = {'Perception': 25, 'Willpower': 20};
+    final halfway = start.add(const Duration(minutes: 30));
+    expect(
+      trainingStats(level(1), halfway, attributes, null),
+      '1,050 SP left · 2,100 SP/hr',
+    );
+    expect(trainingRate(level(2), attributes), 1050);
+    expect(trainingRate(level(1), null), isNull);
+    expect(
+      remainingSp(level(1), start.subtract(const Duration(days: 1)), null),
+      2100,
+    );
+    expect(remainingSp(level(1), level(1).finish!, null), 0);
+  });
+
+  test('later levels only count SP above the previous threshold', () {
+    final item = (
+      id: 3300,
+      level: 3,
+      position: 1,
+      start: null,
+      finish: null,
+      startSp: null,
+      endSp: null,
+    );
+    const skill = (id: 3300, trained: 1, active: 1, points: 500);
+    expect(remainingSp(item, DateTime.utc(2026), skill), 8000 - 1415);
+    expect(remainingSp(item, DateTime.utc(2026), null), isNull);
+  });
+
+  test('completion shows the UTC date and a multi-day countdown', () {
+    final finish = DateTime.parse('2026-12-31T19:05:04-05:00');
+    expect(
+      trainingCompletion(TimeMode.eve, finish, DateTime.utc(2026, 12, 30)),
+      'Ends Fri 1 Jan 2027 00:05:04 UTC\n2d 00:05:04 remaining',
+    );
   });
 
   testWidgets('demo queue expands to show upcoming levels', (tester) async {
@@ -568,6 +644,8 @@ void main() {
     await tester.tap(find.text('Training queue (2)'));
     await tester.pumpAndSettle();
     expect(find.text('Queue finishes in'), findsOneWidget);
+    expect(find.textContaining('1,800 SP/hr'), findsNWidgets(2));
+    expect(find.textContaining('28,800 SP left'), findsOneWidget);
     expect(
       find.textContaining('Power Grid Management · Level 4'),
       findsOneWidget,
@@ -669,6 +747,7 @@ void main() {
     expect(find.text('2 skills · 476,000 SP'), findsOneWidget);
     expect(find.text('Advanced Weapon Upgrades'), findsNothing);
     await tester.ensureVisible(find.text('Engineering'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Engineering'));
     await tester.pumpAndSettle();
     expect(find.text('Advanced Weapon Upgrades'), findsOneWidget);

@@ -29,6 +29,7 @@ typedef PilotRequests = ({
   Future<NamedClones?>? clones,
 });
 typedef PilotSummary = ({
+  Future<PilotAttributes?>? attributes,
   Future<SkillSheet?> sheet,
   Future<List<Training>?>? queue,
   Future<HomeDetails>? details,
@@ -903,6 +904,7 @@ class CharacterRoster extends ChangeNotifier {
             final queue = Future<List<Training>?>.value(rows);
             final old = summaries[id];
             summaries[id] = (
+              attributes: _optional(() => esi.attributes(session)),
               queue: queue,
               sheet: fresh == null && old != null
                   ? old.sheet
@@ -991,6 +993,9 @@ class CharacterRoster extends ChangeNotifier {
     }
     corporations.putIfAbsent(session.id, () => esi.corporation(session.id));
     return summaries[session.id] = (
+      attributes: session.queueAccess
+          ? _optional(() => esi.attributes(session))
+          : null,
       sheet: _loadSheet(session),
       queue: session.queueAccess ? _loadQueue(session) : null,
       details: session.walletAccess ? esi.homeDetails(session) : null,

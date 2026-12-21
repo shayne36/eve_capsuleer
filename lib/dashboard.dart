@@ -7,6 +7,7 @@ import 'cache_widgets.dart';
 import 'corporation_reports.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
+import 'local_date.dart';
 import 'server_panel.dart';
 import 'skill_groups.dart';
 import 'skill_level_boxes.dart';
@@ -415,6 +416,7 @@ class _PilotRow extends StatelessWidget {
                       _QueueLine(
                         key: ObjectKey(summary!.queue),
                         request: summary.queue!,
+                        summary: summary,
                         esi: roster.esi,
                       ),
                     if (!loadingPilot && !roster.hasHome(pilot))
@@ -446,7 +448,13 @@ class _PilotRow extends StatelessWidget {
 }
 
 class _QueueLine extends StatefulWidget {
-  const _QueueLine({required this.request, required this.esi, super.key});
+  const _QueueLine({
+    required this.request,
+    required this.esi,
+    required this.summary,
+    super.key,
+  });
+  final PilotSummary summary;
   final Future<List<Training>?> request;
   final Esi esi;
   @override
@@ -457,6 +465,8 @@ class _QueueLineState extends State<_QueueLine> {
   Timer? timer;
   Map<int, String> labels = {};
   List<Training>? queue;
+  Map<String, int>? attributes;
+  Map<int, Skill> skills = {};
   bool loading = true;
   bool bright = true;
   @override
@@ -473,6 +483,16 @@ class _QueueLineState extends State<_QueueLine> {
       loading = false;
     });
     if (data == null || data.isEmpty) return;
+    widget.summary.attributes?.then((value) {
+      if (mounted && value != null) setState(() => attributes = value.values);
+    });
+    widget.summary.sheet.then((value) {
+      if (mounted && value != null) {
+        setState(
+          () => skills = {for (final skill in value.skills) skill.id: skill},
+        );
+      }
+    });
     if (data.any((s) => s.finish != null)) {
       timer = Timer.periodic(const Duration(seconds: 1), (t) {
         if (!data.any((s) => s.finish?.isAfter(DateTime.now()) ?? false)) {
@@ -518,6 +538,7 @@ class _QueueLineState extends State<_QueueLine> {
     final start = item.start;
     final upcoming = start != null && start.isAfter(now);
     final progress = trainingProgress(item, now);
+    final stats = trainingStats(item, now, attributes, skills[item.id]);
     final name =
         skillCatalog[item.id]?.name ?? labels[item.id] ?? 'Skill #${item.id}';
     return Padding(
@@ -544,12 +565,16 @@ class _QueueLineState extends State<_QueueLine> {
                   bright: bright,
                 ),
                 Text(
-                  upcoming
-                      ? 'Starts in ${countdown(start.difference(now))}'
-                      : countdown(finish.difference(now)),
+                  trainingCompletion(TimeMode.of(context), finish, now),
                   style: _muted,
                 ),
               ],
+            ),
+          if (stats.isNotEmpty) Text(stats, style: _muted),
+          if (upcoming && finish != null)
+            Text(
+              'Starts in ${countdown(start.difference(now))}',
+              style: _muted,
             ),
         ],
       ),
