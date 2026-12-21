@@ -600,7 +600,7 @@ void main() {
     final halfway = start.add(const Duration(minutes: 30));
     expect(
       trainingStats(level(1), halfway, attributes, null),
-      '1,050 SP left · 2,100 SP/hr',
+      '1,050 SP left (2,100 SP/hr)',
     );
     expect(trainingRate(level(2), attributes), 1050);
     expect(trainingRate(level(1), null), isNull);
@@ -644,7 +644,7 @@ void main() {
     await tester.tap(find.text('Training queue (2)'));
     await tester.pumpAndSettle();
     expect(find.text('Queue finishes in'), findsOneWidget);
-    expect(find.textContaining('1,800 SP/hr'), findsNWidgets(2));
+    expect(find.textContaining('SP left (1,800 SP/hr)'), findsNWidgets(2));
     expect(find.textContaining('28,800 SP left'), findsOneWidget);
     expect(
       find.textContaining('Power Grid Management · Level 4'),
@@ -752,6 +752,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Advanced Weapon Upgrades'), findsOneWidget);
     expect(find.text('Power Grid Management'), findsOneWidget);
+    expect(find.text('468,000 SP (1,800 SP/hr)'), findsOneWidget);
     await tester.ensureVisible(find.byType(TextField));
     await tester.enterText(find.byType(TextField), 'engineering');
     await tester.pumpAndSettle();
@@ -774,6 +775,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'GUN');
     await tester.pumpAndSettle();
     expect(find.text('Gunnery'), findsNWidgets(2));
+    expect(find.text('256,000 SP (1,800 SP/hr)'), findsOneWidget);
     expect(find.text('Advanced Weapon Upgrades'), findsNothing);
     expect(find.textContaining('Trained level'), findsNothing);
     expect(find.byType(ChoiceChip), findsNothing);

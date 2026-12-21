@@ -221,6 +221,8 @@ Use **Load report** for a previously authorized pilot. EVE checks access on each
 
 Expand a category to see its skills and their levels. Search by category, skill name or ID. Category counts and SP totals reflect the selected view and search. New skill IDs without a known group appear under **Other skills**.
 
+Each skill shows estimated SP/hr beside its invested SP or **Untrained** label when the pilot and skill attributes are available. The rate uses the pilot’s current attributes and assumes full speed unless the active queue entry indicates half speed. For level V skills, the rate is shown for comparison.
+
 - **Trained** shows skills with a trained level or invested SP.
 - **Can train** includes new skills and partially trained skills below level 5 whose prerequisites are met by the pilot's active levels. Skills with reduced active levels are excluded. Skillbooks and clone limits can still affect training.
 - **All skills** includes the published catalog and any additional skills returned for the pilot. Each unfulfilled prerequisite is listed with its required level.

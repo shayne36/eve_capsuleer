@@ -67,13 +67,26 @@ int? remainingSp(Training item, DateTime now, Skill? skill) {
   return end - skill.points.clamp(previous, end);
 }
 
-int? trainingRate(Training item, Map<String, int>? attributes) {
-  final pair = skillAttributes[item.id];
+const demoAttributes = {
+  'Perception': 20,
+  'Willpower': 20,
+  'Intelligence': 20,
+  'Memory': 20,
+  'Charisma': 19,
+};
+
+int? attributeRate(int skillId, Map<String, int>? attributes) {
+  final pair = skillAttributes[skillId];
   if (pair == null || attributes == null) return null;
   final primary = attributes[pair.$1];
   final secondary = attributes[pair.$2];
   if (primary == null || secondary == null) return null;
-  final full = primary * 60 + secondary * 30;
+  return primary * 60 + secondary * 30;
+}
+
+int? trainingRate(Training item, Map<String, int>? attributes) {
+  final full = attributeRate(item.id, attributes);
+  if (full == null) return null;
   // ESI omits clone state. Recognize half speed only when the scheduled
   // interval matches it within timestamp rounding.
   final start = item.start;
@@ -100,8 +113,8 @@ String trainingStats(
   final rate = trainingRate(item, attributes);
   return [
     if (remaining != null) '${formatSkillPoints(remaining)} left',
-    if (rate != null) '${formatSkillPoints(rate)}/hr',
-  ].join(' · ');
+    if (rate != null) '(${formatSkillPoints(rate)}/hr)',
+  ].join(' ');
 }
 
 class TrainingCard extends StatelessWidget {
@@ -119,19 +132,10 @@ class TrainingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (roster.busy) return const SizedBox.shrink();
     if (roster.active == null) {
-      return _TrainingList(
-        _demoQueue,
-        const {
-          11207: 'Advanced Weapon Upgrades',
-          3413: 'Power Grid Management',
-        },
-        attributes: const {
-          'Perception': 20,
-          'Willpower': 20,
-          'Intelligence': 20,
-          'Memory': 20,
-        },
-      );
+      return _TrainingList(_demoQueue, const {
+        11207: 'Advanced Weapon Upgrades',
+        3413: 'Power Grid Management',
+      }, attributes: demoAttributes);
     }
     final request = roster.training;
     if (request == null) {

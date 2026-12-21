@@ -993,9 +993,7 @@ class CharacterRoster extends ChangeNotifier {
     }
     corporations.putIfAbsent(session.id, () => esi.corporation(session.id));
     return summaries[session.id] = (
-      attributes: session.queueAccess
-          ? _optional(() => esi.attributes(session))
-          : null,
+      attributes: _optional(() => esi.attributes(session)),
       sheet: _loadSheet(session),
       queue: session.queueAccess ? _loadQueue(session) : null,
       details: session.walletAccess ? esi.homeDetails(session) : null,

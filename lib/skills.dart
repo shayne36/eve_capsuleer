@@ -91,7 +91,33 @@ class _SkillsScreenState extends State<SkillsScreen> {
   SkillSheet? get sheet =>
       widget.roster.active == null ? _sample : widget.roster.sheet;
   Future<Map<int, String>>? names;
+  Future<Map<int, int>>? rates;
+  PilotSummary? requestedSummary;
   List<Skill>? requested;
+
+  Future<Map<int, int>> loadRates(PilotSummary? summary) async {
+    final attributes = widget.roster.active == null
+        ? demoAttributes
+        : (await summary?.attributes)?.values;
+    if (attributes == null) return {};
+    final queue = await summary?.queue;
+    final now = DateTime.now();
+    final current = queue
+        ?.where(
+          (s) =>
+              s.start?.isBefore(now) == true && s.finish?.isAfter(now) == true,
+        )
+        .firstOrNull;
+    final half =
+        current != null &&
+        trainingRate(current, attributes) !=
+            attributeRate(current.id, attributes);
+    return {
+      for (final id in skillCatalog.keys)
+        if (attributeRate(id, attributes) case final rate?)
+          id: half ? rate ~/ 2 : rate,
+    };
+  }
 
   @override
   void initState() {
@@ -102,6 +128,9 @@ class _SkillsScreenState extends State<SkillsScreen> {
   void lookup() {
     final skills = widget.roster.busy ? null : widget.roster.sheet?.skills;
     requested = skills;
+    final roster = widget.roster;
+    requestedSummary = roster.summaries[roster.active?.id];
+    rates = roster.busy ? null : loadRates(requestedSummary);
     final unknown = skills
         ?.map((s) => s.id)
         .where((id) => !skillCatalog.containsKey(id));
@@ -113,7 +142,10 @@ class _SkillsScreenState extends State<SkillsScreen> {
   @override
   void didUpdateWidget(SkillsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.roster.busy || requested != widget.roster.sheet?.skills) {
+    final roster = widget.roster;
+    if (roster.busy ||
+        requested != roster.sheet?.skills ||
+        requestedSummary != roster.summaries[roster.active?.id]) {
       lookup();
     }
   }
@@ -143,6 +175,16 @@ class _SkillsScreenState extends State<SkillsScreen> {
         ),
       );
     }
+    return FutureBuilder<Map<int, int>>(
+      key: ValueKey(roster.active?.id),
+      future: rates,
+      builder: (context, snapshot) =>
+          skillList(data, snapshot.data ?? const {}),
+    );
+  }
+
+  Widget skillList(SkillSheet data, Map<int, int> rates) {
+    final roster = widget.roster;
     final pilot = roster.active;
     return FutureBuilder<Map<int, String>>(
       future: names,
@@ -154,11 +196,12 @@ class _SkillsScreenState extends State<SkillsScreen> {
         final pilotSkills = PilotSkills(data.skills);
         final visible = pilotSkills.select(view).toList();
         String details(Skill s) {
+          final points = pilotSkills.known.containsKey(s.id)
+              ? formatSkillPoints(s.points)
+              : 'Untrained';
+          final rate = rates[s.id];
           final status = <String>[
-            if (!pilotSkills.known.containsKey(s.id))
-              'Untrained'
-            else
-              formatSkillPoints(s.points),
+            rate == null ? points : '$points (${formatSkillPoints(rate)}/hr)',
             if (s.active != s.trained) 'Active level ${s.active}',
           ];
           if (view == SkillView.all && s.trained < 5) {
