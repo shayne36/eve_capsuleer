@@ -169,6 +169,9 @@ enum PilotTool {
 }
 
 class PilotShortcuts extends StatelessWidget {
+  static final _tools = PilotTool.values
+      .where((tool) => tool != PilotTool.database)
+      .toList(growable: false);
   const PilotShortcuts(this.roster, this.pilot, {super.key});
   final CharacterRoster roster;
   final Pilot pilot;
@@ -179,7 +182,7 @@ class PilotShortcuts extends StatelessWidget {
       top: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final width = (constraints.maxWidth / PilotTool.values.length).clamp(
+          final width = (constraints.maxWidth / _tools.length).clamp(
             90.0,
             130.0,
           );
@@ -191,7 +194,7 @@ class PilotShortcuts extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (final tool in PilotTool.values)
+                  for (final tool in _tools)
                     InkWell(
                       onTap: roster.busy
                           ? null

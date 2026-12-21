@@ -15,6 +15,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'characters_test.dart' show FakeSso, FakeEsi;
+import 'home_navigation.dart';
 
 class _OfflineNames extends FakeEsi {
   bool offline = true;
@@ -129,6 +130,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('100 SP'), findsOneWidget);
       expect(find.text('200 SP'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      final menu = find.byType(Drawer);
+      expect(
+        find.descendant(of: menu, matching: find.byType(ListTile)),
+        findsNWidgets(6),
+      );
+      for (final label in [
+        'Manage Characters',
+        'Database',
+        'Routes',
+        'Server status',
+        'Settings',
+        'Copyright and trademarks',
+      ]) {
+        expect(
+          find.descendant(of: menu, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(find.text('Example Corp'), findsNWidgets(2));
       await tester.tap(find.byTooltip('Refresh pilots'));
       await tester.pumpAndSettle();
@@ -143,6 +166,7 @@ void main() {
       expect(roster.active?.id, 2);
       expect(find.byTooltip('Character menu'), findsOneWidget);
       expect(find.text('200 SP'), findsOneWidget);
+      expect(find.text('Corporation reports'), findsOneWidget);
       expect(find.text('100 SP'), findsNothing);
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -185,6 +209,8 @@ void main() {
       await tester.tap(find.text('200 SP'));
       await tester.pumpAndSettle();
       expect(find.text('20 SP unallocated'), findsOneWidget);
+      expect(find.text('Database'), findsNothing);
+      expect(find.text('Routes'), findsOneWidget);
       await tester.tap(find.byTooltip('Character menu'));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -380,7 +406,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(const EveCapsuleer());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skills'));
+    await tester.openDemoSkills();
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Hybrid Turret');
     await tester.pumpAndSettle();
@@ -638,7 +664,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(const EveCapsuleer());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skills'));
+    await tester.openDemoSkills();
     await tester.pumpAndSettle();
     expect(find.textContaining('remaining'), findsOneWidget);
     await tester.tap(find.text('Training queue (2)'));
@@ -665,14 +691,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.text('More'));
-    await tap(find.text('Manage Characters'));
+    await tester.openHomeDestination('Manage Characters');
     expect(find.byType(CheckboxListTile), findsNothing);
     await tap(find.byType(TextButton));
     await tester.pageBack();
     await tester.pumpAndSettle();
     for (final tab in ['Home', 'Skills']) {
-      await tap(find.text(tab));
+      if (tab == 'Skills') await tester.openPilotTool('Pilot 1', tab);
       expect(find.text('Training paused or unscheduled'), findsOneWidget);
       expect(
         find.descendant(
@@ -726,7 +751,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: MainScreen(characters: roster)));
     await tester.pumpAndSettle();
     await roster.add();
-    await tester.tap(find.text('Skills'));
+    await tester.pumpAndSettle();
+    await tester.openPilotTool('Pilot 1', 'Skills');
     await tester.pumpAndSettle();
     expect(find.text('Skill #1'), findsOneWidget);
     expect(find.textContaining('100 SP total'), findsOneWidget);
@@ -742,7 +768,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(const EveCapsuleer());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skills'));
+    await tester.openDemoSkills();
     await tester.pumpAndSettle();
     expect(find.text('2 skills · 476,000 SP'), findsOneWidget);
     expect(find.text('Advanced Weapon Upgrades'), findsNothing);
@@ -770,7 +796,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(const EveCapsuleer());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skills'));
+    await tester.openDemoSkills();
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'GUN');
     await tester.pumpAndSettle();
@@ -790,17 +816,15 @@ void main() {
     expect(find.text('3 of 3 skills'), findsOneWidget);
   });
 
-  testWidgets('Demo, five tabs and configured EVE login button', (
+  testWidgets('Demo, Home drawer and configured EVE login button', (
     tester,
   ) async {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(const EveCapsuleer());
     await tester.pumpAndSettle();
     expect(find.text('Demo Capsuleer'), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Manage Characters'));
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.openHomeDestination('Manage Characters');
     await tester.pumpAndSettle();
     expect(find.textContaining('EVE_CLIENT_ID'), findsNothing);
     expect(find.textContaining('corporation reports'), findsOneWidget);
@@ -814,9 +838,7 @@ void main() {
     addTearDown(roster.dispose);
     await tester.pumpWidget(MaterialApp(home: MainScreen(characters: roster)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Manage Characters'));
+    await tester.openHomeDestination('Manage Characters');
     await tester.pumpAndSettle();
     expect(find.textContaining('EVE_CLIENT_ID'), findsOneWidget);
     expect(
@@ -838,8 +860,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.text('More'));
-    await tap(find.text('Manage Characters'));
+    await tester.openHomeDestination('Manage Characters');
     await tap(find.byType(TextButton));
     sso.next = 2;
     await tap(find.byType(TextButton));
@@ -850,11 +871,10 @@ void main() {
     expect(find.text('Pilot 2'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tap(find.text('Home'));
     expect(find.text('Pilot 1'), findsOneWidget);
     expect(find.text('100 SP'), findsOneWidget);
     expect(find.text('4.82 Billion ISK'), findsNothing);
-    await tap(find.text('Skills'));
+    await tester.openPilotTool('Pilot 1', 'Skills');
     expect(find.text('Test skill 1'), findsOneWidget);
     expect(find.textContaining('Active level 1'), findsOneWidget);
     expect(find.text('Gunnery'), findsNothing);

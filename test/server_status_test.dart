@@ -12,6 +12,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters_test.dart' show FakeEsi, FakeSso;
+import 'home_navigation.dart';
 
 class PublicEsi extends FakeEsi {
   PublicEsi(this.status);
@@ -199,7 +200,7 @@ void main() {
   );
 
   testWidgets(
-    'signed-out pilots can refresh Home and open status from More on a phone',
+    'signed-out pilots can refresh Home and open status from the Home menu on a phone',
     (t) async {
       t.view.physicalSize = const Size(360, 800);
       t.view.devicePixelRatio = 1;
@@ -214,11 +215,7 @@ void main() {
       await t.tap(find.byTooltip('Refresh pilots'));
       await t.pumpAndSettle();
       expect(find.text('45,678 players'), findsOneWidget);
-      await t.tap(find.text('More'));
-      await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Server status'), 120);
-      await t.pumpAndSettle();
-      await t.tap(find.text('Server status'));
+      await t.openHomeDestination('Server status');
       await t.pumpAndSettle();
       expect(find.text('Players online'), findsOneWidget);
       expect(find.text('45,678'), findsOneWidget);

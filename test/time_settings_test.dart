@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'home_navigation.dart';
 
 void main() {
   const channel = MethodChannel('eve_capsuleer/time');
@@ -50,7 +51,7 @@ void main() {
   });
 
   testWidgets(
-    'More opens both clocks, writes once and restores EVE time after restart',
+    'Home menu opens both clocks, writes once and restores EVE time after restart',
     (tester) async {
       FlutterSecureStorage.setMockInitialValues({});
       tester.view.physicalSize = const Size(360, 800);
@@ -77,8 +78,7 @@ void main() {
 
       await tester.pumpWidget(const EveCapsuleer());
       await tester.pumpAndSettle();
-      await tap('More');
-      await tap('Settings');
+      await tester.openHomeDestination('Settings');
       expect(find.text('Local time'), findsOneWidget);
       await tap('EVE time (UTC)');
       await tap('EVE time (UTC)');
@@ -86,21 +86,22 @@ void main() {
       expect(calls, ['get', 'set']);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tap('Skills');
+      await tester.openDemoSkills();
       expect(find.textContaining(' UTC'), findsWidgets);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(const EveCapsuleer());
       await tester.pumpAndSettle();
-      await tap('Skills');
+      await tester.openDemoSkills();
       expect(find.textContaining(' UTC'), findsWidgets);
       expect(calls, ['get', 'set', 'get']);
-      await tap('More');
-      await tap('Settings');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.openHomeDestination('Settings');
       await tap('Local time');
       expect(eve, isFalse);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tap('Skills');
+      await tester.openDemoSkills();
       expect(find.textContaining(' UTC'), findsNothing);
     },
   );

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:eve_capsuleer/main.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'home_navigation.dart';
 
 void main() {
   testWidgets(
@@ -12,12 +13,7 @@ void main() {
       FlutterSecureStorage.setMockInitialValues({});
       await tester.pumpWidget(const EveCapsuleer());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
-      final entry = find.text('Copyright and trademarks');
-      await tester.scrollUntilVisible(entry, 250);
-      await tester.pumpAndSettle();
-      await tester.tap(entry);
+      await tester.openHomeDestination('Copyright and trademarks');
       await tester.pumpAndSettle();
       expect(find.text(fenrisNotice), findsOneWidget);
     },

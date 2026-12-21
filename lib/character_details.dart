@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'characters.dart';
 import 'cache_widgets.dart';
 import 'character_navigation.dart';
+import 'corporation_reports.dart';
 import 'eve_sso.dart';
 import 'isk.dart';
 import 'local_date.dart';
@@ -383,6 +384,34 @@ class _CharacterDetailsState extends State<CharacterDetails> {
                         ),
                         if (roster.active?.id == pilot.id)
                           _Strip(child: TrainingCard(roster, compact: true)),
+                        if (corp != null && !corp.npc)
+                          _Strip(
+                            child: ListTile(
+                              dense: true,
+                              leading: const Icon(
+                                Icons.business_outlined,
+                                color: _accent,
+                              ),
+                              title: const Text('Corporation reports'),
+                              subtitle: Text(corp.name, style: _secondary),
+                              trailing: const Icon(
+                                Icons.arrow_forward,
+                                size: 20,
+                              ),
+                              onTap: roster.busy
+                                  ? null
+                                  : () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => CorporationReports(
+                                          roster,
+                                          corp,
+                                          [pilot],
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
                         if (!roster.busy && summary == null)
                           _Strip(
                             child: TextButton(

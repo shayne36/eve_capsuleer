@@ -5,7 +5,6 @@ import 'package:eve_capsuleer/characters.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
 import 'package:eve_capsuleer/mail_body.dart';
 import 'package:eve_capsuleer/mail_data.dart';
-import 'package:eve_capsuleer/main.dart' show MoreScreen;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
@@ -13,6 +12,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters_test.dart' show FakeEsi, FakeSso;
+import 'home_navigation.dart';
 
 Map<String, Object> header(int id, {int from = 77, bool read = false}) => {
   'mail_id': id,
@@ -205,9 +205,7 @@ void main() {
       return {'enabled': call.arguments['enabled'] ?? false};
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: MoreScreen(roster))),
-    );
+    await tester.showPilotMenu(roster, 'EVE Mail');
     await tester.tap(find.text('EVE Mail'));
     await tester.pumpAndSettle();
   }

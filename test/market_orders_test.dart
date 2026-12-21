@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:eve_capsuleer/characters.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
-import 'package:eve_capsuleer/main.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
@@ -10,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters_test.dart' show FakeSso, FakeEsi;
+import 'home_navigation.dart';
 
 const sell = {
   'order_id': 100,
@@ -118,9 +118,7 @@ void main() {
     final roster = CharacterRoster(FakeSso.saved(), esi);
     addTearDown(roster.dispose);
     await roster.load();
-    await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: MoreScreen(roster))),
-    );
+    await tester.showPilotMenu(roster, 'Market Orders');
     await tester.tap(find.text('Market Orders'));
     await tester.pumpAndSettle();
     expect(find.text(PilotAccess.orders.scope), findsOneWidget);

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:eve_capsuleer/background_sync.dart';
 import 'package:eve_capsuleer/characters.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
-import 'package:eve_capsuleer/main.dart';
 import 'package:eve_capsuleer/planetary.dart';
 import 'package:eve_capsuleer/planetary_data.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +12,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters_test.dart' show FakeEsi, FakeSso;
+import 'home_navigation.dart';
 
 class _Planets extends FakeEsi {
   int status = 200;
@@ -171,7 +171,7 @@ void main() {
   );
 
   testWidgets(
-    'More opens authorization, colonies, sorted timers and per-pilot alerts',
+    'Character menu opens authorization, colonies, sorted timers and per-pilot alerts',
     (tester) async {
       const channel = MethodChannel('eve_capsuleer/queue');
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -185,9 +185,7 @@ void main() {
       final roster = CharacterRoster(FakeSso.saved(), api);
       addTearDown(roster.dispose);
       await roster.load();
-      await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: MoreScreen(roster))),
-      );
+      await tester.showPilotMenu(roster, 'Planetary Industry');
       Future<void> tap(String label) async {
         await tester.tap(find.text(label).last);
         await tester.pumpAndSettle();

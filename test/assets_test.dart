@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters_test.dart' show FakeEsi, FakeSso;
+import 'home_navigation.dart';
 
 const items = <Asset>[
   (
@@ -562,7 +563,7 @@ void main() {
     addTearDown(roster.dispose);
     await tester.pumpWidget(MaterialApp(home: MainScreen(characters: roster)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Assets'));
+    await tester.openPilotTool('Pilot 1', 'Assets');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Authorize with EVE'));
     await tester.pumpAndSettle();
@@ -579,6 +580,6 @@ void main() {
     await roster.select(2);
     await tester.pumpAndSettle();
     expect(find.text('Tritanium'), findsNothing);
-    expect(find.text('Authorize with EVE'), findsOneWidget);
+    expect(find.text('The active pilot changed.'), findsOneWidget);
   });
 }

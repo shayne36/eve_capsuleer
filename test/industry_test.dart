@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:eve_capsuleer/characters.dart';
 import 'package:eve_capsuleer/eve_sso.dart';
 import 'package:eve_capsuleer/industry_data.dart';
-import 'package:eve_capsuleer/main.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
@@ -11,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'characters_test.dart' show FakeEsi, FakeSso;
+import 'home_navigation.dart';
 
 const job = {
   'job_id': 10,
@@ -182,9 +182,7 @@ void main() {
     addTearDown(roster.dispose);
     await roster.load();
     if (!saved) await roster.add();
-    await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: MoreScreen(roster))),
-    );
+    await tester.showPilotMenu(roster, 'Industry');
     await tap(tester, 'Industry');
     if (saved) {
       expect(find.text(PilotAccess.jobs.scope), findsOneWidget);

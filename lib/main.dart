@@ -8,14 +8,11 @@ import 'background_sync.dart';
 import 'character_navigation.dart';
 import 'eve_sso.dart';
 import 'manage_characters.dart';
-import 'skills.dart';
 import 'dashboard.dart';
 import 'item_database.dart';
 import 'routes.dart';
+import 'queue_tools.dart' show syncQueueTools;
 import 'server_panel.dart';
-import 'wallet.dart';
-import 'assets.dart';
-import 'queue_tools.dart';
 import 'time_settings.dart';
 
 void main() {
@@ -70,7 +67,6 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int selectedIndex = 0;
   final client = http.Client();
   late final CharacterRoster characters;
   final published = <int, Future<List<Training>?>>{};
@@ -96,111 +92,50 @@ class _MainScreenState extends State<MainScreen> {
     super.dispose();
   }
 
-  final titles = ['EVE Capsuleer', 'Skills', 'Wallet', 'Assets', 'More'];
-
   @override
-  Widget build(BuildContext context) {
-    final pages = [
-      ListenableBuilder(
-        listenable: characters,
-        builder: (context, _) => Dashboard(characters),
-      ),
-      ListenableBuilder(
-        listenable: characters,
-        builder: (context, _) =>
-            SkillsScreen(characters, key: ValueKey(characters.active?.id)),
-      ),
-      ListenableBuilder(
-        listenable: characters,
-        builder: (context, _) => WalletScreen(characters),
-      ),
-      ListenableBuilder(
-        listenable: characters,
-        builder: (context, _) =>
-            AssetsScreen(characters, key: ValueKey(characters.active?.id)),
-      ),
-      MoreScreen(characters),
-    ];
-
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: selectedIndex == 0 ? homeBar : null,
-        leading: selectedIndex == 0
-            ? IconButton(
-                tooltip: 'More options',
-                icon: const Icon(Icons.menu),
-                onPressed: () => setState(() => selectedIndex = 4),
-              )
-            : null,
-        title: Text(titles[selectedIndex]),
-        actions: [
-          if (selectedIndex == 0) ...[
-            IconButton(
-              tooltip: 'Manage characters',
-              icon: const Icon(Icons.person_add_alt_1_outlined),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(title: const Text('Manage Characters')),
-                    body: ManageCharacters(characters),
-                  ),
-                ),
+  Widget build(BuildContext context) => Scaffold(
+    drawer: Drawer(child: SafeArea(child: MoreScreen(characters))),
+    appBar: AppBar(
+      backgroundColor: homeBar,
+      title: const Text('EVE Capsuleer'),
+      actions: [
+        IconButton(
+          tooltip: 'Manage characters',
+          icon: const Icon(Icons.person_add_alt_1_outlined),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Manage Characters')),
+                body: ManageCharacters(characters),
               ),
             ),
-            ListenableBuilder(
-              listenable: characters,
-              builder: (context, _) => IconButton(
-                tooltip: 'Refresh pilots',
-                icon: const Icon(Icons.refresh),
-                onPressed: characters.busy
-                    ? null
-                    : () {
-                        characters.esi.server.refresh();
-                        if (characters.ready) {
-                          characters.refreshHome();
-                        } else {
-                          characters.load();
-                        }
-                      },
-              ),
-            ),
-          ],
-          if (selectedIndex == 1)
-            IconButton(
-              tooltip: 'Skill plans',
-              icon: const Icon(Icons.playlist_add_check),
-              onPressed: () => openPlans(context, characters),
-            ),
-        ],
-      ),
-      body: pages[selectedIndex],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(
-            icon: Icon(Icons.school_outlined),
-            label: 'Skills',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            label: 'Wallet',
+        ),
+        ListenableBuilder(
+          listenable: characters,
+          builder: (context, _) => IconButton(
+            tooltip: 'Refresh pilots',
+            icon: const Icon(Icons.refresh),
+            onPressed: characters.busy
+                ? null
+                : () {
+                    characters.esi.server.refresh();
+                    if (characters.ready) {
+                      characters.refreshHome();
+                    } else {
+                      characters.load();
+                    }
+                  },
           ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            label: 'Assets',
-          ),
-          NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+    body: ListenableBuilder(
+      listenable: characters,
+      builder: (context, _) => Dashboard(characters),
+    ),
+  );
 }
 
 const fenrisNotice =
@@ -241,19 +176,8 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <String, IconData>{
       'Manage Characters': Icons.people,
-      'Skill plans': Icons.playlist_add_check,
-      'Queue alerts & widget': Icons.notifications,
-      PilotTool.mail.title: PilotTool.mail.icon,
-      PilotTool.fittings.title: PilotTool.fittings.icon,
-      PilotTool.social.title: PilotTool.social.icon,
-      PilotTool.calendar.title: PilotTool.calendar.icon,
       PilotTool.database.title: PilotTool.database.icon,
       PilotTool.routes.title: PilotTool.routes.icon,
-      PilotTool.industry.title: PilotTool.industry.icon,
-      PilotTool.planetary.title: PilotTool.planetary.icon,
-      PilotTool.market.title: PilotTool.market.icon,
-      PilotTool.contracts.title: PilotTool.contracts.icon,
-      PilotTool.sheet.title: PilotTool.sheet.icon,
       'Server status': Icons.dns_outlined,
       'Settings': Icons.settings,
       'Copyright and trademarks': Icons.copyright,
@@ -267,6 +191,7 @@ class MoreScreen extends StatelessWidget {
           title: Text(item.key),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
+            Scaffold.of(context).closeDrawer();
             if (item.key == 'Server status') {
               openServerStatus(context, characters.esi.server);
               return;
@@ -279,38 +204,6 @@ class MoreScreen extends StatelessWidget {
               openDatabase(context, characters);
               return;
             }
-            for (final tool in [
-              PilotTool.mail,
-              PilotTool.fittings,
-              PilotTool.social,
-              PilotTool.calendar,
-              PilotTool.industry,
-              PilotTool.planetary,
-              PilotTool.market,
-              PilotTool.sheet,
-              PilotTool.contracts,
-            ]) {
-              if (item.key != tool.title) continue;
-              final pilot = characters.active;
-              if (characters.busy || pilot == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      characters.busy
-                          ? 'Wait for the character refresh to finish.'
-                          : 'Select a character on Home first.',
-                    ),
-                  ),
-                );
-              } else {
-                tool.open(context, characters, pilot);
-              }
-              return;
-            }
-            if (item.key == 'Skill plans') {
-              openPlans(context, characters);
-              return;
-            }
             Navigator.push(
               context,
               MaterialPageRoute(
@@ -318,7 +211,6 @@ class MoreScreen extends StatelessWidget {
                   appBar: AppBar(title: Text(item.key)),
                   body: switch (item.key) {
                     'Manage Characters' => ManageCharacters(characters),
-                    'Queue alerts & widget' => QueueTools(characters),
                     'Settings' => TimeSettings(roster: characters),
                     'Copyright and trademarks' => const _CopyrightNotices(),
                     _ => throw StateError('Unknown menu item'),

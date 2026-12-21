@@ -10,11 +10,13 @@ Fenris Creations hf. owns the EVE Online game data, artwork, and related materia
 
 © 2014 Fenris Creations hf. All rights reserved. “EVE”, “EVE Online”, “CCP”, and all related logos and images are trademarks or registered trademarks of Fenris Creations hf.
 
-This notice is available offline under **More → Copyright and trademarks**. See the [Fenris Creations announcement](https://www.eveonline.com/news/view/a-new-era) and section 7 of the [EVE Developer License Agreement](https://developers.eveonline.com/license-agreement).
+This notice is available offline under **Home menu → Copyright and trademarks**. See the [Fenris Creations announcement](https://www.eveonline.com/news/view/a-new-era) and section 7 of the [EVE Developer License Agreement](https://developers.eveonline.com/license-agreement).
 
 ## Adding a character
 
-Open **More → Manage Characters** and sign in with EVE. Adding a pilot from here, Wallet or Assets requests all 24 supported permissions in one sign-in. This includes permission to change in-game waypoints. Capsuleer only sends waypoint changes you confirm in Routes. EVE checks the character's corporation roles when loading reports. The app saves the character after verifying the requested permissions.
+Open a character on Home for pilot tools and corporation reports. Use the menu in the upper left of Home for character management, Database, Routes, server status, settings and notices. Tap **Demo Capsuleer** to explore sample skills before signing in.
+
+Open **Home menu → Manage Characters** and sign in with EVE. Adding a pilot here requests all 24 supported permissions in one sign-in. This includes permission to change in-game waypoints. Capsuleer only sends waypoint changes you confirm in Routes. EVE checks the character's corporation roles when loading reports. The app saves the character after verifying the requested permissions.
 
 Previously saved characters keep their existing access. Use the prompts on individual screens to add missing permissions, or sign in through **Manage Characters** with the same character to request all permissions together.
 
@@ -24,7 +26,7 @@ Home shows saved pilots and any cached details before sign-in finishes. It loads
 
 **Characters** lists saved pilots with their portraits, corporations, skill points and training status. **Corporations** groups pilots by their current corporation. Tap a saved pilot on either tab to make them active and open **Character details**. Expand the training queue there or open Skills, Wallet or Assets for that pilot. Back returns to Home with the selected pilot still active. Pull down or tap refresh on Home to update the roster.
 
-On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social, Calendar, Database or Routes. The menu beside Refresh lists the same tools and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
+On the character page, swipe the bottom shortcuts to open Assets, Wallet, Skills, Training, Pilot sheet, Plans, Alerts, Market, Contracts, Industry, Planetary, Mail, Fittings, Social, Calendar or Routes. The menu beside Refresh also includes Database and links to the Characters and Corporations tabs on Home. Back from any tool returns to the selected character. Training opens the expanded queue. You can also expand the queue and skill statistics directly on the character page.
 
 New sign-ins include wallet, location and ship access. On an older pilot, tap **Wallet, location & ship** or **Location & ship** on Home and approve access for that same pilot. Home shows the dock name when available, otherwise the solar system. Home and Character details show the ship’s custom name and hull type.
 
@@ -36,13 +38,13 @@ Tap the **Character background** icon beside Refresh on Character details. Choos
 
 ## Server status
 
-Tap **Tranquility** on Home or open **More → Server status**. You can check the player count, VIP access, server uptime, build and current EVE time without signing in. The player count comes from ESI and counts connected characters. The [EVE Online status page](https://status.eveonline.com/) supplies separate reports for the game server, login and ESI.
+Tap **Tranquility** on Home or open **Home menu → Server status**. You can check the player count, VIP access, server uptime, build and current EVE time without signing in. The player count comes from ESI and counts connected characters. The [EVE Online status page](https://status.eveonline.com/) supplies separate reports for the game server, login and ESI.
 
 The app checks about once a minute while Home or Server status is visible. Pull down or tap Refresh to check again. Each source has its own cache lifetime. If the player count cannot be refreshed, Home hides it and the details screen shows the last known count and when it was checked. This history stays in memory only. A failed connection alone does not indicate a server outage.
 
 ## Time display
 
-In **More → Settings**, choose **Local time** (the default) or **EVE time (UTC)**. Both clocks display the current date and time. The choice is saved on this device for all pilots. It applies to training schedules, character updates, the pilot sheet, market orders, contracts, industry jobs, wallet entries, widget sync timestamps and queue warning messages.
+In **Home menu → Settings**, choose **Local time** (the default) or **EVE time (UTC)**. Both clocks display the current date and time. The choice is saved on this device for all pilots. It applies to training schedules, character updates, the pilot sheet, market orders, contracts, industry jobs, wallet entries, widget sync timestamps and queue warning messages.
 
 Changing the clock also changes which wallet entries fall on each calendar day. Countdown durations and alert delivery times stay the same. Mining keeps the UTC dates supplied by EVE because individual mining times are unavailable.
 
@@ -62,7 +64,7 @@ Expand a jump clone to see its implants. Structure locations use the same option
 
 ## Market orders
 
-Open **Market** on a character or **More → Market Orders** for the active pilot. If prompted, tap **Authorize with EVE** and select that pilot.
+Open **Market** on a character. If prompted, tap **Authorize with EVE** and select that pilot.
 
 **Buy** and **Sell** list active orders by earliest expiry. The value at the top adds up each unit price multiplied by the quantity still open. Tap an order for its issue date, order ID and any applicable range, minimum quantity and escrow. Pull down to refresh.
 
@@ -70,7 +72,7 @@ If the pilot placed orders for a corporation, use **Personal** and **Corporation
 
 ## Contracts
 
-Open **Contracts** from a character or **More → Contracts** for the active pilot. If prompted, tap **Authorize with EVE** and select the same pilot.
+Open **Contracts** from a character. If prompted, tap **Authorize with EVE** and select the same pilot.
 
 **All** shows contracts the pilot issued, accepted or was assigned. [Fenris Creations’ character contracts endpoint](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdContracts) includes the last 30 days and older contracts still in progress. **Outstanding** shows offers awaiting acceptance. **Current** shows contracts in progress.
 
@@ -80,7 +82,7 @@ Expand a contract for participants, dates and amounts. For exchanges and auction
 
 ## Industry
 
-Open **Industry** on a character or **More → Industry** for the active pilot. If prompted, tap **Authorize with EVE** to add both jobs and mining. Select the pilot named in the header. If the browser lists pilots from a different account, choose **Switch User**. Pull down on either tab to refresh its data.
+Open **Industry** on a character. If prompted, tap **Authorize with EVE** to add both jobs and mining. Select the pilot named in the header. If the browser lists pilots from a different account, choose **Switch User**. Pull down on either tab to refresh its data.
 
 **Jobs → Open** shows jobs ready for delivery first, then active and paused work. Active jobs show a countdown and progress bar. Refresh at the scheduled end to check delivery status. **History** shows the most recent finished, cancelled and reverted jobs returned by EVE. Expand a job for its facility, blueprint, installation cost and any invention details.
 
@@ -88,7 +90,7 @@ Open **Industry** on a character or **More → Industry** for the active pilot. 
 
 ## Planetary Industry
 
-Open **More → Planetary Industry** or tap **Planetary** on the character page. If prompted, authorize the same pilot. The EVE permission is named `esi-planets.manage_planets.v1`. Capsuleer reads colony and extractor information and never starts or changes a program.
+Tap **Planetary** on the character page. If prompted, authorize the same pilot. The EVE permission is named `esi-planets.manage_planets.v1`. Capsuleer reads colony and extractor information and never starts or changes a program.
 
 **Colonies** lists planet and system names, planet type, command center level, pin count, active extractors and the last colony change. Planet names use [Fenris Creations’s static data service](https://developers.eveonline.com/blog/the-sde-over-http-static-data-dynamically). Planet IDs remain visible if the lookup fails.
 
@@ -105,7 +107,7 @@ Building capacities, item volumes and production schematics come from Fenris Cre
 
 ## EVE Mail
 
-Open **More → EVE Mail** or tap **Mail** on a character page. Existing pilots can add `esi-mail.read_mail.v1` by selecting the same character in EVE. New sign-ins include it automatically.
+Tap **Mail** on a character page. Existing pilots can add `esi-mail.read_mail.v1` by selecting the same character in EVE. New sign-ins include it automatically.
 
 The folder menu shows **All mail** and the labels EVE returns for that pilot, with unread counts. The inbox opens first when available. Pull down to refresh or tap **Load older mail** at the end of a full page.
 
@@ -115,7 +117,7 @@ The bell toggles new mail alerts for this pilot. Alerts start off. Enabling them
 
 ## Fittings
 
-Open **More → Fittings** or tap **Fittings** on the character page.
+Tap **Fittings** on the character page.
 
 - **EVE** lists the pilot’s saved fittings by ship and fitting name. Existing pilots can add `esi-fittings.read_fittings.v1` by selecting the same pilot in EVE. Search by ship, fitting or item name. Pull down or use Refresh to check for changes.
 - Tap a fitting to see its hull, description, occupied slots, drones, fighters and cargo. The copy and share buttons use the [EFT clipboard format](https://developers.eveonline.com/docs/guides/fitting/). Both are disabled if a name or fitting section cannot be represented. Share opens Android’s chooser.
@@ -125,7 +127,7 @@ Local fits use secure storage on the device, separately for each character. They
 
 ## Routes
 
-Open **More → Routes** or tap **Routes** on a character page. Select a start system and destination by name or system ID. For a pilot with location access, the planner starts from the last reported system. Tap **Use location** to check again. Manual planning works offline without signing in.
+Open **Home menu → Routes** or tap **Routes** on a character page. Select a start system and destination by name or system ID. For a pilot with location access, the planner starts from the last reported system. Tap **Use location** to check again. Manual planning works offline without signing in.
 
 **Shortest** minimizes jumps. **Safer** favors high-security systems. **Less secure** favors low-security systems. The planner uses [Fenris Creations’s route calculation guide](https://developers.eveonline.com/docs/guides/route-calculation/) with the default security penalty of 50. The security breakdown counts systems entered, excluding the start. Check every leg before traveling. The planner combines static stargates with the enabled jump bridges you supply. It excludes temporary connections, wormholes and your personal avoidance settings.
 
@@ -158,7 +160,7 @@ Each crossing counts as one jump. Tap its highlighted row to send the entry stru
 
 ## Item and ship database
 
-Open **More → Database** or use the **Database** shortcut on a character page. Browse a category and group, or search by English name or numeric type ID. Search within a category to narrow results. Tap an item in **Assets** to open that type directly. Back returns to your previous list.
+Open **Home menu → Database** or choose **Database** from the character menu. Browse a category and group, or search by English name or numeric type ID. Search within a category to narrow results. Tap an item in **Assets** to open that type directly. Back returns to your previous list.
 
 **Overview** shows the description, physical properties and bonuses when available. **Attributes** lists base stats before pilot skills or fittings. **Skills** compares direct requirements with your selected pilot’s active levels. The five boxes show trained levels, with the required level outlined. Use **Add to skill plan** to choose a target level in a local plan. The planner includes prerequisites.
 
@@ -173,7 +175,7 @@ Keep the `.jsonl` extensions. Run `dart tool/update_item_database.dart build/cat
 
 ## Calendar
 
-Open **More → Calendar** or tap **Calendar** on a character page. New sign-ins include `esi-calendar.read_calendar_events.v1`. For a saved pilot, select the same character in EVE to add read-only access.
+Tap **Calendar** on a character page. New sign-ins include `esi-calendar.read_calendar_events.v1`. For a saved pilot, select the same character in EVE to add read-only access.
 
 **Month** marks dates with upcoming invitations. Tap a day to filter the list, then tap it again to see the whole month. **Today** returns to the current month. **Agenda** lists upcoming events across all months. Both views follow the local or EVE time preference. Tap an event to load its organizer, duration, end time and description. Capsuleer shows your response without sending an RSVP.
 
@@ -181,7 +183,7 @@ Open **More → Calendar** or tap **Calendar** on a character page. New sign-ins
 
 ## Social
 
-Open **More → Social** or tap **Social** on a character page. Existing pilots can add both read-only permissions by selecting the same character in EVE. New sign-ins include them automatically.
+Tap **Social** on a character page. Existing pilots can add both read-only permissions by selecting the same character in EVE. New sign-ins include them automatically.
 
 - **Contacts** shows the pilot’s personal ratings, contact types, labels and any watched or blocked flags reported by EVE. Search by name, ID or label. Filter by contact type, watched or blocked status, or a label.
 - **Standings** shows the standings that factions, NPC corporations and agents have toward the pilot. Select a type to narrow the list. Positive standings are green with a plus sign, negative standings are red with a minus sign, and neutral standings are gray.
@@ -217,7 +219,7 @@ Search waits briefly for typing to pause. Leaving the tab stops further inventor
 
 On **Home → Corporations**, each profile shows the ticker, member count, saved pilots, CEO, alliance, founding date and tax rates when available. Public details require no extra permissions.
 
-Expand a player corporation and tap **Corporation reports**. Select a saved member and a report. If prompted, tap **Authorize with EVE** and sign in as the selected pilot. EVE Capsuleer uses [EVE SSO](https://developers.eveonline.com/docs/services/sso/) for read-only access. No legacy corporation key is needed.
+Tap **Corporation reports** on a character page to use that pilot. To choose among saved members, expand a player corporation on Home and tap **Corporation reports**. Select a saved member and a report. If prompted, tap **Authorize with EVE** and sign in as the selected pilot. EVE Capsuleer uses [EVE SSO](https://developers.eveonline.com/docs/services/sso/) for read-only access. No legacy corporation key is needed.
 
 | Report | Required access | ESI permission |
 | --- | --- | --- |
@@ -245,7 +247,7 @@ Home and Skills share one character skills response. Opening Skills resolves mis
 
 ## Skill plans
 
-Open **More > Skill plans** or the checklist icon on Skills. Use the folder button to create named plans. Add a skill and pick its target level, or tap a skill below level five in the skills list. Tap a goal to edit it, use the up arrow to prioritize it, or remove it with the cross.
+Open **Character menu → Skill plans** or the checklist icon on Skills. Use the folder button to create named plans. Add a skill and pick its target level, or tap a skill below level five in the skills list. Tap a goal to edit it, use the up arrow to prioritize it, or remove it with the cross.
 
 The training order includes missing prerequisites and counts shared levels once. Remaining SP uses the last loaded character sheet, including partially trained skills. Plans are local to the pilot and device, stay available after reconnecting the same pilot, and never change the queue in EVE. Demo plans are separate.
 
@@ -263,7 +265,7 @@ SP left counts down from the training start SP to the target level using the sch
 
 ## Android alerts and widget
 
-Open **More > Queue alerts & widget**. Each pilot can receive completion alerts or a reminder 15 minutes, one hour, six hours or one day before the last scheduled level finishes. Alerts start off. Use **Send test notification** to check Android permission without changing either setting.
+Open **Character menu → Queue alerts & widget**. Each pilot can receive completion alerts or a reminder 15 minutes, one hour, six hours or one day before the last scheduled level finishes. Alerts start off. Use **Send test notification** to check Android permission without changing either setting.
 
 Use **Add widget** or the launcher's Widgets menu. Long-press the placed widget and drag the handles to resize it horizontally or vertically. Text scales down to fit the available space. The skill and completion countdown take priority, with the finish date and time, pilot, progress bar and last sync time shown when space allows. Exact sizes depend on your launcher.
 
@@ -273,7 +275,7 @@ The app saves the pilot name, skill titles and schedule in Android app storage f
 
 ### Cache management
 
-**More → Settings → Cache management** shows downloaded data size and the most recent save in each category across all pilots. Use the refresh icon to update these totals. **Clear cache** removes saved copies and cached images. It preserves sign-ins, plans, imported fittings, preferences, widget schedules and alerts. Data already open may remain visible until you leave the screen. Open the relevant screen online to populate the cache again.
+**Home menu → Settings → Cache management** shows downloaded data size and the most recent save in each category across all pilots. Use the refresh icon to update these totals. **Clear cache** removes saved copies and cached images. It preserves sign-ins, plans, imported fittings, preferences, widget schedules and alerts. Data already open may remain visible until you leave the screen. Open the relevant screen online to populate the cache again.
 
 Home can display data from a previous launch while it renews sign-ins. If a connection fails, a banner identifies offline or older data. Refresh Home after reconnecting. Offline access depends on what each pilot previously downloaded and a saved permissions record valid for up to 30 days. Android may reclaim cache space. Mail bodies, event descriptions, role-restricted corporation reports and sign-in credentials are excluded from this database.
 
@@ -292,7 +294,7 @@ These intervals apply when opening a screen. A manual refresh checks earlier whe
 
 ### Background sync
 
-Android automatically checks training queues, authorized planetary colonies, calendars and mail headers about once an hour, even when the app is closed. In **More → Settings → Background sync**, choose 15 minutes, 30 minutes, 1 hour or 6 hours. Turn on **Wi-Fi only** to restrict automatic checks. You can still refresh manually on mobile data. Settings shows separate counts for queue, planetary, calendar and mail updates.
+Android automatically checks training queues, authorized planetary colonies, calendars and mail headers about once an hour, even when the app is closed. In **Home menu → Settings → Background sync**, choose 15 minutes, 30 minutes, 1 hour or 6 hours. Turn on **Wi-Fi only** to restrict automatic checks. You can still refresh manually on mobile data. Settings shows separate counts for queue, planetary, calendar and mail updates.
 
 A successful check updates that pilot’s alert schedule and the active pilot’s widget. If a check fails, the last known schedule stays in place. An empty queue returned by EVE clears that schedule. The background worker uses existing sign-ins and skips large downloads such as assets. Removing the last pilot cancels the job.
 
@@ -361,7 +363,7 @@ If the emulator number changes, use `& "$HOME\development\flutter\bin\flutter.ba
 
 Live testing on the emulator confirmed sign-in, reopening the app with a saved character, switching characters and viewing skill points. Automatic renewal after token expiry still needs a separate check.
 
-- Open **More > Manage Characters**. Tap the EVE login button. Check that the browser is on login.eveonline.com before entering credentials. Cancel once and confirm the existing roster stays intact.
+- Open **Home menu → Manage Characters**. Tap the EVE login button. Check that the browser is on login.eveonline.com before entering credentials. Cancel once and confirm the existing roster stays intact.
 - Try again, pick a character and review the full permission list, including waypoint access. After approval, return to **Home** and compare the character name, total SP and training queue with EVE. Verify that Wallet, Assets, Pilot sheet, Market, Contracts and Industry open without separate approvals.
 - Add another character. Use Fenris Creations’ account switch or sign out in the browser if you need a different account. Each approval covers one character. Tap either name to switch. Signing in again with the same character should update its entry.
 - Close and reopen the installed app and check that the selected character and SP return. Try the refresh icon. Remove a character and confirm the other remains. Removing the last one should restore the demo.
@@ -371,7 +373,7 @@ A refresh token is a long-lived credential used to request a short-lived access 
 
 ## Private Android testing
 
-Install the signed APK on the test phone, approve installation from the chosen file manager if Android prompts, then open **EVE Capsuleer**. You can check Tranquility, browse the database and try offline routing before adding a character. To connect a pilot, use **More → Manage Characters**. Review the requested permissions on EVE's sign-in screen.
+Install the signed APK on the test phone, approve installation from the chosen file manager if Android prompts, then open **EVE Capsuleer**. You can check Tranquility, browse the database and try offline routing before adding a character. To connect a pilot, use **Home menu → Manage Characters**. Review the requested permissions on EVE's sign-in screen.
 
 The private APK uses `io.github.shayne36.evecapsuleer` and has its own accounts, cache and settings. Development builds keep `com.example.eve_capsuleer`. Both use the same callback scheme. If installed together, select the build that started sign-in when Android prompts. A separate test device avoids this ambiguity.
 

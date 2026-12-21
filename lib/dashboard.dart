@@ -11,6 +11,7 @@ import 'local_date.dart';
 import 'server_panel.dart';
 import 'skill_groups.dart';
 import 'skill_level_boxes.dart';
+import 'skills.dart';
 import 'training.dart';
 import 'character_details.dart';
 import 'character_navigation.dart';
@@ -102,10 +103,29 @@ class _HomeTabs extends StatelessWidget {
             children: [
               list([
                 if (pilots.isEmpty) ...[
-                  const ListTile(
-                    leading: CircleAvatar(child: Icon(Icons.person)),
-                    title: Text('Demo Capsuleer'),
-                    subtitle: Text('Sample character · 85,240,182 SP'),
+                  ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.person)),
+                    title: const Text('Demo Capsuleer'),
+                    subtitle: const Text('Sample character · 85,240,182 SP'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(
+                            title: const Text('Skills'),
+                            actions: [
+                              IconButton(
+                                tooltip: 'Skill plans',
+                                icon: const Icon(Icons.playlist_add_check),
+                                onPressed: () => openPlans(context, roster),
+                              ),
+                            ],
+                          ),
+                          body: SkillsScreen(roster),
+                        ),
+                      ),
+                    ),
                   ),
                   TrainingCard(roster),
                   const Padding(

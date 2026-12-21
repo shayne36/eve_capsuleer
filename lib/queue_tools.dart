@@ -155,7 +155,7 @@ class _QueueToolsState extends State<QueueTools> {
         const SizedBox(height: 12),
       ],
       const Text(
-        'Alerts and the widget use the last synced schedule. Adjust background sync in More → Settings or refresh after editing in EVE. Android may delay delivery.',
+        'Alerts and the widget use the last synced schedule. Adjust background sync in Settings on Home or refresh after editing in EVE. Android may delay delivery.',
       ),
       const Divider(height: 32),
       Text('Home-screen widget', style: Theme.of(context).textTheme.titleLarge),
