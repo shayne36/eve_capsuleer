@@ -2,6 +2,8 @@
 
 This standalone Flutter app opens in demo mode until you add a character. The Android sign-in flow uses the system browser, OAuth 2.0 with PKCE, and Fenris Creations’ ESI skills endpoint. No dedicated server is needed.
 
+[Privacy Policy](docs/privacy-policy.md)
+
 ## Fenris Creations copyright and trademarks
 
 EVE Capsuleer is an independent third-party companion app. Fenris Creations does not endorse or sponsor it.
